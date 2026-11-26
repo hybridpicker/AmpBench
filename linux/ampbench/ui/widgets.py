@@ -426,6 +426,9 @@ class Footswitch(QAbstractButton):
             p.drawEllipse(r.adjusted(-3, -3, 3, 3))
 
 
+PEDAL_HEIGHT = 212
+
+
 class Pedal(QWidget):
     """One place of the chain. Pedals share one dark body; the nameplate carries the place's color."""
     selected = Signal(int)
@@ -442,8 +445,9 @@ class Pedal(QWidget):
         self.values: list[float] = []
         self.is_on = False
         self.is_current = False
-        self.setMinimumHeight(250)
-        self.setMaximumHeight(250)
+        # Low enough that the chain and the chosen unit's knobs both fit the smallest window.
+        self.setMinimumHeight(PEDAL_HEIGHT)
+        self.setMaximumHeight(PEDAL_HEIGHT)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.setCursor(Qt.PointingHandCursor)
         self.foot = None
@@ -460,7 +464,7 @@ class Pedal(QWidget):
 
     def resizeEvent(self, _):
         if self.foot:
-            self.foot.move((self.width() - self.foot.width()) // 2, self.height() - self.foot.height() - 16)
+            self.foot.move((self.width() - self.foot.width()) // 2, self.height() - self.foot.height() - 14)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
@@ -505,8 +509,8 @@ class Pedal(QWidget):
         p.setPen(c(theme.TEXT if self.is_on else theme.ENGRAVING))
         p.drawText(QRectF(r.left() + 6, r.top() + 44, r.width() - 12, 24), Qt.AlignCenter,
                    QFontMetrics(p.font()).elidedText(self.model_name, Qt.ElideRight, int(r.width() - 16)))
-        self._mini_knobs(p, QRectF(r.left() + 6, r.top() + 84, r.width() - 12, 28), 14, dim=not self.is_on)
-        lamp = QPointF(r.center().x(), r.top() + 128)
+        self._mini_knobs(p, QRectF(r.left() + 8, r.top() + 76, r.width() - 16, 28), 14, dim=not self.is_on)
+        lamp = QPointF(r.center().x(), r.top() + 118)
         p.setPen(Qt.NoPen)
         if self.is_on:
             glow = QRadialGradient(lamp, 9)
@@ -521,8 +525,13 @@ class Pedal(QWidget):
         values = self.values[:5]
         if not values:
             return
-        gap = 7
+        gap = 7.0
         total = len(values) * size + (len(values) - 1) * gap
+        if total > area.width():
+            # A narrow pedal: smaller knobs closer together instead of knobs over its edges.
+            scale = area.width() / total
+            size, gap = size * scale, gap * scale
+            total = area.width()
         x = area.center().x() - total / 2
         for value in values:
             box = QRectF(x, area.center().y() - size / 2, size, size)
@@ -653,7 +662,7 @@ class LEDMeter(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.db, self.hold_db = -120.0, -120.0
-        self.setMinimumSize(300, 46)
+        self.setMinimumSize(170, 46)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
     def set_levels(self, db: float, hold_db: float) -> None:

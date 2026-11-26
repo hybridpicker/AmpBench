@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QItemSelectionModel, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QFontMetrics, QKeySequence, QPainter, QPen, QShortcut
+from PySide6.QtCore import QEvent, QItemSelectionModel, QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QFontMetrics, QIcon, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
                                QLineEdit, QListWidget, QListWidgetItem, QMenu, QPlainTextEdit, QPushButton,
                                QScrollArea, QSizePolicy, QStyle, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem,
@@ -22,7 +22,7 @@ from ..i18n import tr
 from ..library import SavedPreset, parse_tags
 from . import theme
 from .formats import date_time, short_date_time
-from .sidebar import FlowLayout, chain_summary
+from .sidebar import FlowLayout, chain_summary, paint_library_icon
 from .theme import c
 from .widgets import HardwareKey, Lamp, SegmentTabs
 
@@ -72,6 +72,21 @@ def muted(text: str, size: int = 12) -> QLabel:
     label.setFont(theme.sans(size))
     label.setStyleSheet(f"background: transparent; color: {theme.DESK_MUTED};")
     return label
+
+
+def search_icon() -> QIcon:
+    """The magnifier at the front of the search, as on the Mac."""
+    ratio = 2
+    pixmap = QPixmap(16 * ratio, 16 * ratio)
+    pixmap.setDevicePixelRatio(ratio)
+    pixmap.fill(Qt.transparent)
+    p = QPainter(pixmap)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setPen(QPen(c(theme.DESK_MUTED), 1.6))
+    p.drawEllipse(QRectF(2, 2, 9, 9))
+    p.drawLine(QPointF(9.8, 9.8), QPointF(14, 14))
+    p.end()
+    return QIcon(pixmap)
 
 
 class _RowDelegate(QStyledItemDelegate):
@@ -160,6 +175,10 @@ class _FilterDelegate(QStyledItemDelegate):
         option.widget.style().drawControl(QStyle.CE_ItemViewItem, option, p, option.widget)
         p.save()
         rect = QRectF(option.rect).adjusted(14, 0, -12, 0)
+        if filter_[0] == "scope":
+            # The ways of showing get the sidebar's icons, as on the Mac.
+            paint_library_icon(p, QRectF(rect.left() - 2, rect.center().y() - 8, 16, 16), filter_[1])
+            rect.adjust(22, 0, 0, 0)
         p.setFont(theme.mono(11))
         p.setPen(c(theme.DESK_MUTED))
         count_text = "" if count is None else str(count)
@@ -307,6 +326,8 @@ class LibraryOverlay(QWidget):
         self.search.setClearButtonEnabled(True)
         self.search.setAccessibleName(tr("Search the library"))
         self.search.setMaximumWidth(560)
+        self.search.setMinimumHeight(34)
+        self.search.addAction(search_icon(), QLineEdit.LeadingPosition)
         self.search.textChanged.connect(lambda _: self.refresh())
         self.search.returnPressed.connect(self._hear_first_match)
         self.search.installEventFilter(self)

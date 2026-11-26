@@ -2,6 +2,7 @@
 ways into the library (ui/library_overlay.py), which holds everything else."""
 from __future__ import annotations
 
+import math
 from datetime import datetime
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSettings, QSize, Qt, Signal
@@ -32,6 +33,53 @@ def chain_summary(preset) -> str:
         if effect.is_on:
             parts.append(cat.info(effect.name, len(effect.parameters)).name)
     return " · ".join(parts)
+
+
+def paint_library_icon(p: QPainter, box: QRectF, kind: str, color: str | None = None) -> None:
+    """A small line icon for a way into the library, after the Mac's: four squares for all sounds, a star for
+    favorites, headphones for "To listen", two circles for close sounds, a clock for slot backups, # for a tag and ! for
+    unreadable files. `kind` is a scope of library_query or "tag" or "error"."""
+    p.save()
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setPen(QPen(c(color or theme.DESK_MUTED), 1.3))
+    p.setBrush(Qt.NoBrush)
+    cx, cy = box.center().x(), box.center().y()
+    if kind == "tag":
+        p.setFont(theme.sans(13, bold=True))
+        p.drawText(box, Qt.AlignCenter, "#")
+    elif kind == "backups":
+        p.drawEllipse(box.adjusted(1, 1, -1, -1))
+        p.drawLine(QPointF(cx, cy - 4), QPointF(cx, cy))
+        p.drawLine(QPointF(cx, cy), QPointF(cx + 3, cy + 2))
+    elif kind == "toListen":
+        # Headphones: the band and two ear cups.
+        p.drawArc(QRectF(box.left() + 1.5, box.top() + 1.5, box.width() - 3, box.height() - 2), 0, 180 * 16)
+        p.setBrush(c(color or theme.DESK_MUTED))
+        p.drawRoundedRect(QRectF(box.left() + 1, cy, 4, 7), 1.5, 1.5)
+        p.drawRoundedRect(QRectF(box.right() - 5, cy, 4, 7), 1.5, 1.5)
+    elif kind == "favorites":
+        star = QPainterPath()
+        for i in range(10):
+            radius = 7 if i % 2 == 0 else 3
+            angle = math.radians(-90 + i * 36)
+            point = QPointF(cx + radius * math.cos(angle), cy + 0.5 + radius * math.sin(angle))
+            star.moveTo(point) if i == 0 else star.lineTo(point)
+        star.closeSubpath()
+        p.drawPath(star)
+    elif kind == "close":
+        p.drawEllipse(QRectF(box.left() + 1, cy - 4.5, 9, 9))
+        p.drawEllipse(QRectF(box.right() - 10, cy - 4.5, 9, 9))
+    elif kind == "error":
+        p.setPen(QPen(c(theme.DANGER_TEXT), 1.3))
+        p.drawEllipse(box.adjusted(1, 1, -1, -1))
+        p.drawLine(QPointF(cx, box.top() + 4), QPointF(cx, cy + 1))
+        p.drawPoint(QPointF(cx, box.bottom() - 4))
+    else:
+        side = 6
+        for dx in (0, side + 2):
+            for dy in (0, side + 2):
+                p.drawRoundedRect(QRectF(box.left() + 1 + dx, box.top() + 1 + dy, side, side), 1.5, 1.5)
+    p.restore()
 
 
 class Row(QWidget):
@@ -80,16 +128,27 @@ class Row(QWidget):
             p.setFont(theme.mono(13, True))
             p.setPen(c(theme.AMBER if self.active else theme.DESK_MUTED))
             p.drawText(circle, Qt.AlignCenter, str(self.number))
+            width = int(r.width() - 70)
             p.setFont(theme.sans(15))
             p.setPen(c(ink if self.title != "–" else theme.DESK_MUTED))
-            p.drawText(QRectF(x + 44, r.top(), r.width() - 70, r.height()), Qt.AlignLeft | Qt.AlignVCenter,
-                       QFontMetrics(p.font()).elidedText(self.title, Qt.ElideRight, int(r.width() - 70)))
+            title_rect = (QRectF(x + 44, r.top() + 6, width, 22) if self.subtitle
+                          else QRectF(x + 44, r.top(), width, r.height()))
+            p.drawText(title_rect, Qt.AlignLeft | Qt.AlignVCenter,
+                       QFontMetrics(p.font()).elidedText(self.title, Qt.ElideRight, width))
+            if self.subtitle:
+                # What the slot sounds like, as on the Mac: the amp and the effects that are on.
+                p.setFont(theme.sans(12))
+                p.setPen(c(theme.DESK_MUTED))
+                p.drawText(QRectF(x + 44, r.top() + 27, width, 18), Qt.AlignLeft | Qt.AlignVCenter,
+                           QFontMetrics(p.font()).elidedText(self.subtitle, Qt.ElideRight, width))
             if self.active:
                 p.setPen(Qt.NoPen)
                 p.setBrush(c(theme.AMBER))
                 p.drawEllipse(QPointF(r.right() - 14, cy), 4, 4)
             return
         if self.kind == "entry":
+            self._paint_entry_icon(p, QRectF(x, cy - 8, 16, 16))
+            x += 26
             p.setFont(theme.mono(12))
             p.setPen(c(theme.DESK_MUTED))
             count = "" if self.count is None else str(self.count)
@@ -97,10 +156,31 @@ class Row(QWidget):
             p.drawText(QRectF(r.left(), r.top(), r.width() - 12, r.height()), Qt.AlignRight | Qt.AlignVCenter, count)
             p.setFont(theme.sans(14))
             p.setPen(c(ink))
-            width = int(r.width() - 26 - count_w)
+            width = int(r.right() - 12 - count_w - x)
             p.drawText(QRectF(x, r.top(), width, r.height()), Qt.AlignLeft | Qt.AlignVCenter,
                        QFontMetrics(p.font()).elidedText(self.title, Qt.ElideRight, width))
             return
+        self._paint_file_icon(p, x, cy)
+        tx = x + 36
+        width = int(r.width() - (tx - r.left()) - 10)
+        p.setFont(theme.sans(15))
+        p.setPen(c(ink))
+        fm = QFontMetrics(p.font())
+        p.drawText(QRectF(tx, r.top() + 6, width, 22), Qt.AlignLeft | Qt.AlignVCenter,
+                   fm.elidedText(self.title, Qt.ElideRight, width))
+        p.setFont(theme.sans(12))
+        p.setPen(c(theme.DESK_MUTED))
+        fm = QFontMetrics(p.font())
+        p.drawText(QRectF(tx, r.top() + 28, width, 18), Qt.AlignLeft | Qt.AlignVCenter,
+                   fm.elidedText(self.subtitle, Qt.ElideRight, width))
+
+    def _paint_entry_icon(self, p: QPainter, box: QRectF) -> None:
+        scopes = [f[1] for f in self.filters or () if f[0] == "scope"]
+        kind = "tag" if self.title.startswith("#") else "error" if self.filters is None else \
+            scopes[0] if scopes else "all"
+        paint_library_icon(p, box, kind)
+
+    def _paint_file_icon(self, p: QPainter, x: float, cy: float) -> None:
         icon = QRectF(x, cy - 9, 20, 18)
         p.setPen(QPen(c(theme.DESK_MUTED), 1.4))
         p.setBrush(Qt.NoBrush)
@@ -118,18 +198,6 @@ class Row(QWidget):
             path.lineTo(icon.left(), icon.bottom())
             path.closeSubpath()
             p.drawPath(path)
-        tx = x + 36
-        width = int(r.width() - (tx - r.left()) - 10)
-        p.setFont(theme.sans(15))
-        p.setPen(c(ink))
-        fm = QFontMetrics(p.font())
-        p.drawText(QRectF(tx, r.top() + 6, width, 22), Qt.AlignLeft | Qt.AlignVCenter,
-                   fm.elidedText(self.title, Qt.ElideRight, width))
-        p.setFont(theme.sans(12))
-        p.setPen(c(theme.DESK_MUTED))
-        fm = QFontMetrics(p.font())
-        p.drawText(QRectF(tx, r.top() + 28, width, 18), Qt.AlignLeft | Qt.AlignVCenter,
-                   fm.elidedText(self.subtitle, Qt.ElideRight, width))
 
 
 def heading(text: str) -> QWidget:
@@ -305,7 +373,8 @@ class Sidebar(QWidget):
                 self.column.addWidget(heading(tr("On the {}", profile.display_name) + bank))
             preset = self.slots[slot] if slot < len(self.slots) else None
             number = slot % profile.bank_size + 1 if profile.bank_size else slot + 1
-            row = Row(("slot", slot), "slot", preset.name if preset else unknown, number=number)
+            row = Row(("slot", slot), "slot", preset.name if preset else unknown,
+                      chain_summary(preset) if preset else "", number=number)
             row.clicked.connect(lambda r: self._clicked(r))
             row.double_clicked.connect(lambda r: self.slot_played.emit(r.key[1]))
             self._add(row)

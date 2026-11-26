@@ -14,8 +14,8 @@ from PySide6.QtCore import QEvent, QObject, QSettings, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QDialog, QFileDialog, QFrame, QHBoxLayout,
                                QInputDialog, QLabel,
-                               QLineEdit, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QStackedWidget, QTextEdit,
-                               QToolButton, QVBoxLayout, QWidget)
+                               QLineEdit, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
+                               QStackedWidget, QTextEdit, QToolButton, QVBoxLayout, QWidget)
 
 from .. import BUILD, VERSION, catalog, devices, factory, i18n, protocol, recipe
 from ..editor import TAP_PAUSE, Change, PresetEditor, TapTempo
@@ -185,6 +185,19 @@ class KeyRouter(QObject):
     def eventFilter(self, obj, event):
         if event.type() == QEvent.KeyPress and isinstance(obj, QWidget) and obj.window() is self.window:
             return self.window.handle_key(event)
+        return False
+
+
+class _ResizeWatch(QObject):
+    """Calls back when the watched widget changes size."""
+
+    def __init__(self, parent, callback):
+        super().__init__(parent)
+        self.callback = callback
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Resize:
+            self.callback()
         return False
 
 
@@ -390,11 +403,29 @@ class MainWindow(QMainWindow):
         h.addLayout(keys)
         box.addWidget(header)
 
+        # The chain and the chosen unit scroll together when the window is too low for both, so no footswitch,
+        # knob or value is ever cut off.
+        lower = QWidget()
+        lower.setObjectName("editorLower")
+        lower.setStyleSheet(f"#editorLower {{ background: {theme.DESK}; }}")
+        lower_box = QVBoxLayout(lower)
+        lower_box.setContentsMargins(0, 0, 0, 0)
+        lower_box.setSpacing(0)
+        self.editor_scroll = QScrollArea()
+        self.editor_scroll.setWidgetResizable(True)
+        self.editor_scroll.setFrameShape(QFrame.NoFrame)
+        self.editor_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.editor_scroll.setStyleSheet(f"QScrollArea {{ background: {theme.DESK}; border: none; }}")
+        self.editor_scroll.setWidget(lower)
+        self._viewport_watch = _ResizeWatch(self, lambda: self.field._fit_help())
+        self.editor_scroll.viewport().installEventFilter(self._viewport_watch)
+        box.addWidget(self.editor_scroll, 1)
+
         # The chain on its board.
         board = QFrame()
         board.setStyleSheet(f"background: {theme.BOARD};")
         b = QHBoxLayout(board)
-        b.setContentsMargins(20, 18, 20, 18)
+        b.setContentsMargins(20, 14, 20, 14)
         b.setSpacing(10)
         self.pedals: list[Pedal] = []
         for index, place in enumerate(catalog.PLACES):
@@ -403,11 +434,11 @@ class MainWindow(QMainWindow):
             pedal.toggled.connect(self._toggle_place)
             self.pedals.append(pedal)
             b.addWidget(pedal, 2 if place == "amp" else 1)
-        box.addWidget(board)
+        lower_box.addWidget(board)
 
         # The control field of the chosen unit.
         self.field = ControlField()
-        box.addWidget(self.field, 1)
+        lower_box.addWidget(self.field, 1)
         return page
 
     def _menus(self) -> None:
@@ -1627,11 +1658,11 @@ class ControlField(QFrame):
         self.color = theme.place_color("amp")
         self.setStyleSheet(f"ControlField {{ background: {theme.DESK}; }}")
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(22, 18, 22, 18)
+        outer.setContentsMargins(22, 14, 22, 14)
         self.panel = Panel()
         outer.addWidget(self.panel)
         grid = QHBoxLayout(self.panel)
-        grid.setContentsMargins(28, 24, 28, 22)
+        grid.setContentsMargins(28, 20, 28, 18)
         grid.setSpacing(24)
         left = QVBoxLayout()
         left.setSpacing(4)
@@ -1639,9 +1670,10 @@ class ControlField(QFrame):
         self.caption.setFont(theme.sans(11, bold=True, spacing=0.12))
         left.addWidget(self.caption)
         title_row = QHBoxLayout()
-        self.title = QToolButton()
-        self.title.setPopupMode(QToolButton.InstantPopup)
-        self.title.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        # A push button, not a tool button: its text sits flush left, under the caption, with no room kept for a
+        # menu arrow.
+        self.title = QPushButton()
+        self.title.setFlat(True)
         self.title.setCursor(Qt.PointingHandCursor)
         self.title.setFont(theme.sans(30, bold=True))
         title_row.addWidget(self.title)
@@ -1715,8 +1747,10 @@ class ControlField(QFrame):
                                 count).upper())
         self.caption.setStyleSheet(f"background: transparent; color: {hexcolor};")
         self.title.setText(f"{info.name} ⌄")
-        self.title.setStyleSheet(f"QToolButton {{ border: none; background: transparent; color: {hexcolor}; "
-                                 f"padding: 0; text-align: left; }} QToolButton::menu-indicator {{ image: none; }}")
+        self.title.setStyleSheet(f"QPushButton {{ border: none; background: transparent; color: {hexcolor}; "
+                                 f"padding: 0; margin: 0; text-align: left; }} "
+                                 f"QPushButton:hover {{ color: {self.color.lighter(115).name()}; }} "
+                                 f"QPushButton::menu-indicator {{ image: none; width: 0; }}")
         self.title.setEnabled(not locked)
         menu = QMenu(self.title)
         cat = catalog.load()
@@ -1751,7 +1785,9 @@ class ControlField(QFrame):
             start = info.defaults[parameter.index] if parameter.index < len(info.defaults) else None
             self.knob_row.addWidget(self._widget_for(parameter, pinfo, start, place, locked))
         self.knob_row.addStretch(1)
-        self.knob_row.addWidget(self._help())
+        self.help_box = self._help()
+        self.knob_row.addWidget(self.help_box)
+        self._fit_help()
         tapping = window.tapped_bpm is not None
         bpm = window.tapped_bpm if tapping else window._shown().bpm
         self.tap_box.setVisible(place_key == "delay")
@@ -1765,10 +1801,31 @@ class ControlField(QFrame):
         self.on_text.setText(tr("ON") if effect.is_on else tr("OFF"))
         self.on_text.setStyleSheet(f"background: transparent; color: {theme.ON if effect.is_on else theme.ENGRAVING};")
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit_help()
+
+    def _fit_help(self) -> None:
+        """The hint beside the knobs steps aside when the knobs need its room, rather than being cut off."""
+        help_box = getattr(self, "help_box", None)
+        if help_box is None:
+            return
+        # Measured against the room the editor has, not this field's own width, which the hint itself widens.
+        scroll = getattr(self._window, "editor_scroll", None)
+        width = scroll.viewport().width() if scroll is not None else self.width()
+        knobs = [self.knob_row.itemAt(i).widget() for i in range(self.knob_row.count())]
+        knobs = [w for w in knobs if w is not None and w is not help_box]
+        spacing = self.knob_row.spacing()
+        needed = (sum(max(w.sizeHint().width(), w.minimumWidth()) for w in knobs) + spacing * len(knobs)
+                  + help_box.width() + spacing)
+        # The panel's margins and the boxes on its right (tap tempo, on/off) take the rest of the width.
+        side = 70 + (70 + 24 if self.tap_box.isVisibleTo(self) else 0) + 24 + 56 + 44
+        help_box.setVisible(width - side >= needed)
+
     def _help(self) -> QWidget:
         box = QFrame()
         box.setStyleSheet(f"QFrame {{ border-left: 1px solid {theme.DESK_LINE}; }} QLabel {{ border: none; }}")
-        box.setFixedWidth(330)
+        box.setFixedWidth(300)
         v = QVBoxLayout(box)
         v.setContentsMargins(22, 0, 0, 0)
         a = QLabel(tr("<b>Scrolling</b> turns finely, <b>dragging</b> coarsely, a <b>double-click</b> sets the "

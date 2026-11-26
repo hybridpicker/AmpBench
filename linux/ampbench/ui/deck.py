@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import QPointF, Qt, Signal
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QFrame, QHBoxLayout, QLabel,
-                               QPushButton, QSlider, QVBoxLayout, QWidget)
+                               QPushButton, QSizePolicy, QSlider, QVBoxLayout, QWidget)
 
 from . import theme
 from .formats import channels, clock, khz
@@ -184,8 +184,9 @@ class Deck(Front):
         super().__init__(radius=0, parent=parent)
         self.setFixedHeight(122)
         row = QHBoxLayout(self)
-        row.setContentsMargins(22, 12, 22, 12)
-        row.setSpacing(16)
+        # Every module's least width together stays under the window's least width (1120), so they never overlap.
+        row.setContentsMargins(18, 12, 18, 12)
+        row.setSpacing(14)
         row.addLayout(self._record_module())
         row.addWidget(divider())
         row.addLayout(self._level_module(), 1)
@@ -201,7 +202,7 @@ class Deck(Front):
         self.record_key.clicked.connect(self.record_clicked)
         box.addWidget(self.record_key)
         self.display = Display(radius=12)
-        self.display.setFixedWidth(240)
+        self.display.setFixedWidth(214)
         d = QVBoxLayout(self.display)
         d.setContentsMargins(14, 8, 14, 8)
         d.setSpacing(0)
@@ -247,6 +248,8 @@ class Deck(Front):
         for label in (self.source_label, self.file_label):
             label.setFont(theme.mono(11))
             label.setStyleSheet(f"background: transparent; color: {theme.TEXT_DIM};")
+            # The facts give way in a narrow window instead of pushing the modules into each other.
+            label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
             facts.addWidget(label)
         bottom.addLayout(facts, 1)
         self.check_key = HardwareKey(tr("Check input"))
