@@ -48,7 +48,9 @@ final class RecorderSession: NSObject, NSWindowDelegate {
             ? (UserDefaults(suiteName: "local.sparkrecorder.tests") ?? .standard)
             : .standard
         let library = options.isTestLibrary ? options.folder : folder ?? options.folder
-        let model = AppModel(folder: library, defaults: defaults, inputPolicy: options.inputPolicy)
+        // A test library never opens the real microphone either.
+        let model = AppModel(folder: library, defaults: defaults, inputPolicy: options.inputPolicy,
+                             micPolicy: options.isTestLibrary ? options.inputPolicy.listening : .calibrationMicrophone)
         Self.model = model
         return model
     }
@@ -106,9 +108,11 @@ extension View {
 
 private struct RecorderPresentations: ViewModifier {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var calibration: CalibrationModel
 
     func body(content: Content) -> some View {
         content
+        .sheet(isPresented: $calibration.showSetup) { CalibrationSheet() }
         .sheet(isPresented: $model.showLoopbackInfo) { LoopbackSheet() }
         .sheet(isPresented: $model.showLatencyInfo) { LatencySheet() }
         .alert(tr("Rename this take"), isPresented: Binding(
@@ -200,6 +204,13 @@ struct AppCommands: Commands {
             Button(tr("Forget measurements"), action: model.forgetLoopbackMeasurements)
             Button(tr("Measure click latency …")) { model.showLatencyInfo = true }
                 .disabled(!model.canMeasureLatency)
+            Button(tr("Calibrate the click through the microphone"), action: model.calibrate)
+                .disabled(!model.canCalibrate)
+            Button(tr("Set up the calibration …")) {
+                model.calibration.problem = nil
+                model.calibration.showSetup = true
+            }
+            .disabled(!model.canCalibrate)
         }
         CommandMenu(tr("Playback")) {
             Button(tr("Play or pause  (Space)"), action: model.togglePlay)
@@ -216,6 +227,9 @@ struct AppCommands: Commands {
             Button(tr("Reset tempo and pitch  (0)"), action: model.resetTempoAndPitch)
             Divider()
             Button(tr("Click on or off  (N)"), action: model.toggleClick)
+            Toggle(tr("Click only on 2 and 4"), isOn: Binding(get: { model.metronome.backbeatOnly },
+                                                             set: { value in model.updateMetronome { $0.backbeatOnly = value } }))
+                .disabled(model.phase != .idle || !MetronomeSettings.hasBackbeat(beatsPerBar: model.metronome.beatsPerBar))
             Button(tr("Tap tempo  (T)"), action: model.tap)
             Divider()
             Button(tr("Compare two takes"), action: model.startCompare)

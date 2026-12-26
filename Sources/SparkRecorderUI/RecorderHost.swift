@@ -253,6 +253,7 @@ extension View {
             .environmentObject(model.meter)
             .environmentObject(model.playhead)
             .environmentObject(model.live)
+            .environmentObject(model.calibration)
     }
 }
 

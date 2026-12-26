@@ -42,6 +42,7 @@ struct WavePanel: View {
                     if !model.isRecording, model.compareIDs.isEmpty, let recording = model.current, recording.health == .ok {
                         EngravedDivider(.horizontal, inset: 16)
                         TimingLine()
+                            .padding(.vertical, 3)
                             .frame(minHeight: 28)
                     }
                 }
@@ -686,7 +687,7 @@ private struct TimingLine: View {
     var body: some View {
         let review = model.timingOutcome?.review
         let text = text(review)
-        let hints = review.flatMap(Self.hints)
+        let more = review.flatMap(Self.more)
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
@@ -698,18 +699,18 @@ private struct TimingLine: View {
                         .truncationMode(.tail)
                     Spacer(minLength: 0)
                 }
-                if let hints {
-                    Text(hints)
+                if let more {
+                    Text(more)
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.device.amberDim)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .help(hints)
+                        .help(more)
                 }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(tr("Timing review"))
-            .accessibilityValue(hints.map { "\(text) \($0)" } ?? text)
+            .accessibilityValue(more.map { "\(text) \($0)" } ?? text)
             if model.canChooseTimingGrid {
                 DevicePopup(tr("Grid"), selection: Binding(get: { model.timingGrid }, set: { model.setTimingGrid($0) }),
                             options: TimingReview.Resolution.allCases.map { ($0, $0.name) }, height: 22)
@@ -729,9 +730,11 @@ private struct TimingLine: View {
         }
     }
 
-    /// What to know about the review, such as a delay in the sound. Nil without hints.
-    private static func hints(_ review: TimingReview) -> String? {
-        review.hints.isEmpty ? nil : review.hints.map(\.text).joined(separator: " ")
+    /// The second line: swing, beats with and without click, and what to know about the review, such as a delay in
+    /// the sound. Nil without any.
+    private static func more(_ review: TimingReview) -> String? {
+        let texts = [review.details].compactMap { $0 } + review.hints.map(\.text)
+        return texts.isEmpty ? nil : texts.joined(separator: " · ")
     }
 
     private func text(_ review: TimingReview?) -> String {
@@ -880,8 +883,8 @@ private struct TimingBandCanvas: View, Equatable {
         context.fill(barLines, with: .color(Theme.desk.gridBar.color))
     }
 
-    /// The click line of every grid point; the click plays only the beats while recording, so the grid points between
-    /// them are drawn fainter. Thin lines part the cells of a bar.
+    /// The click line of every grid point; those the click did not sound on while recording are drawn fainter: the grid
+    /// points between the beats, and the beats left out by a click on 2 and 4. Thin lines part the cells of a bar.
     private func drawClickLines(in context: inout GraphicsContext, top: Double, height: Double) {
         var cellEdges = Path()
         var beatLines = Path()
@@ -890,7 +893,7 @@ private struct TimingBandCanvas: View, Equatable {
             if index > 0, band.points[index - 1].bar == point.bar {
                 cellEdges.addRect(CGRect(x: Double(index) * band.cellWidth, y: top, width: 1, height: height))
             }
-            if point.number == nil {
+            if !point.hasClick {
                 betweenLines.addRect(CGRect(x: point.x - 0.5, y: top, width: 1, height: height))
             } else {
                 beatLines.addRect(CGRect(x: point.x - 0.75, y: top, width: 1.5, height: height))

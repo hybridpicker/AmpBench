@@ -200,6 +200,10 @@ final class AppModel: ObservableObject {
     // MARK: Engines
 
     let inputPolicy: InputPolicy
+    /// The click calibration through the speakers and the Mac's microphone.
+    let calibration: CalibrationModel
+    /// The Mac's own microphone, only ever listened to for the calibration.
+    @Published private(set) var calibrationMic: InputDevice?
     private let capture: CaptureEngine
     private let playback = PlaybackEngine()
     private let click = ClickEngine()
@@ -269,8 +273,9 @@ final class AppModel: ObservableObject {
 
     // MARK: Lifecycle
 
-    init(folder: URL, defaults: UserDefaults, inputPolicy: InputPolicy) {
+    init(folder: URL, defaults: UserDefaults, inputPolicy: InputPolicy, micPolicy: InputPolicy = .calibrationMicrophone) {
         store = LibraryStore(folder: folder)
+        calibration = CalibrationModel(defaults: defaults, micPolicy: micPolicy)
         self.defaults = defaults
         self.inputPolicy = inputPolicy
         capture = CaptureEngine(inputPolicy: inputPolicy)
@@ -333,6 +338,11 @@ final class AppModel: ObservableObject {
         }
         deviceListListener = AudioDevices.observeDeviceList { [weak self] in
             MainActor.assumeIsolated { self?.refreshDevices() }
+        }
+        // After sleep the Mac may lie elsewhere, and the output may have started anew.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil,
+                                                          queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.calibration.endSession() }
         }
         refreshDevices()
         restoreDeviceChoices()
@@ -492,9 +502,13 @@ final class AppModel: ObservableObject {
 
     func refreshDevices() {
         // Everything else simply does not exist for the app, so it cannot be chosen or fallen back to.
-        inputs = AudioDevices.inputDevices().filter(inputPolicy.allows)
+        let allInputs = AudioDevices.inputDevices()
+        inputs = allInputs.filter(inputPolicy.allows)
+        calibrationMic = MicCalibrator.microphone(among: allInputs, policy: calibration.micPolicy)
         outputs = AudioDevices.outputDevices()
         sparkWithoutInput = inputs.isEmpty && !AudioDevices.sparkDevicesWithoutInput().isEmpty
+
+        calibration.devicesChanged(present: Set(allInputs.map(\.uid) + outputs.map(\.uid)))
 
         guard !isRecording else { return }
         resolveInput()
@@ -797,6 +811,8 @@ final class AppModel: ObservableObject {
     }
 
     private func beginRecording() {
+        // Recording comes first: it ends a calibration at once and never waits for one.
+        calibration.cancel()
         startRequestID += 1
         let request = startRequestID
         phase = .preparing
@@ -885,7 +901,8 @@ final class AppModel: ObservableObject {
             try capture.startRecording(to: url, gateFrame: gate)
             // Heard from the first bar only when it runs and stays on after the count-in.
             activeClickWatch = ClickWatch(clickOnAtStart: click.isRunning && activeClickSettings != nil
-                                          && clickSettings.clickEnabled)
+                                          && clickSettings.clickEnabled,
+                                          backbeatOnly: clickSettings.clicksOnBackbeatOnly)
             activeFile = url
             activeJournal = journal
             activeSource = source
@@ -929,7 +946,7 @@ final class AppModel: ObservableObject {
         }
         do {
             click.stop()
-            try startClick(on: output, settings: settings)
+            try startClick(on: output, settings: settings, countInBeats: settings.countInBeats)
             // Without the click switched on it falls silent after the count-in but keeps counting the bars.
             if !settings.clickEnabled { click.muteAfter(beats: settings.countInBeats) }
             if let anchor = await click.waitForAnchor() {
@@ -959,13 +976,14 @@ final class AppModel: ObservableObject {
     }
 
     /// Starts the click on the input's clock, so its beats lie on input frames and cannot drift from the file.
-    private func startClick(on output: OutputDevice, settings: MetronomeSettings) throws {
+    private func startClick(on output: OutputDevice, settings: MetronomeSettings, countInBeats: Int = 0) throws {
         guard let clock = capture.clock else { throw CaptureError.notOpen }
-        try click.start(device: output.id, settings: settings, clock: clock)
+        try click.start(device: output.id, settings: settings, clock: clock, countInBeats: countInBeats)
         activeClickSettings = settings
         activeLatency = ampLatencies.clickLatency(input: selectedInput?.identity,
                                                   reportedOutput: click.reportedOutputLatency,
                                                   reportedInput: capture.reportedInputLatency, outputKind: output.clickKind)
+        if let part = calibratedPart(for: activeLatency, output: output) { activeLatency.amp = part }
         isClickRunning = true
     }
 
@@ -2142,10 +2160,12 @@ final class AppModel: ObservableObject {
         change(&metronome)
         metronome.bpm = min(max(metronome.bpm.rounded(), MetronomeSettings.bpmRange.lowerBound),
                             MetronomeSettings.bpmRange.upperBound)
-        // The bars of a running recording rest on its tempo and meter, so these wait until it is over.
+        // The bars of a running recording rest on its tempo and meter, and its review on which beats had the click, so
+        // these wait until it is over.
         if phase != .idle {
             metronome.bpm = previous.bpm
             metronome.beatsPerBar = previous.beatsPerBar
+            metronome.backbeatOnly = previous.backbeatOnly
         }
         if var running = activeClickSettings {
             running.volume = metronome.volume
@@ -2197,13 +2217,14 @@ final class AppModel: ObservableObject {
             grid = recording.grid ?? BeatGrid(bpm: metronome.bpm, beatsPerBar: metronome.beatsPerBar, offset: 0)
         }
         if playbackClickGrid != grid { playbackClickGrid = grid }
-        playback.setClick(grid, volume: metronome.volume)
+        playback.setClick(grid, volume: metronome.volume, backbeatOnly: metronome.backbeatOnly)
     }
 
     // MARK: Loopback measurement
 
     var canMeasureLoopback: Bool {
-        !isRecording && !isMeasuring && selectedInput != nil && effectiveOutput != nil && !isListening
+        !isRecording && !isMeasuring && !calibration.isRunning && selectedInput != nil && effectiveOutput != nil
+            && !isListening
     }
 
     /// Plays quiet clicks to the chosen output and checks whether they arrive at the chosen input.
@@ -2239,10 +2260,117 @@ final class AppModel: ObservableObject {
         show(.info, tr("All measurements were forgotten. Outputs on the same device are blocked again."))
     }
 
+    // MARK: Click calibration
+
+    /// The amp, the microphone and the click output a calibration would be for. Nil when one of them is missing, or when
+    /// the click goes to an output whose delay is not steady.
+    var calibrationDevices: CalibrationModel.Devices? {
+        guard let amp = selectedInput, let mic = calibrationMic, let output = clickOutput, output.clickKind == .wired else {
+            return nil
+        }
+        return CalibrationModel.Devices(amp: amp, mic: mic, output: output)
+    }
+
+    var canCalibrate: Bool { phase == .idle && !isMeasuring && !calibration.isRunning && calibrationDevices != nil }
+    /// The strums open the amp's input as a recording does, so nothing else may hold it.
+    var canSetUpCalibration: Bool { canCalibrate && !isListening }
+
+    /// Whether the calibration fits what is connected now. Nil without the devices for one.
+    var calibrationState: ClickCalibrations.State? {
+        guard let devices = calibrationDevices else { return nil }
+        return calibration.stored.state(amp: devices.amp.uid, mic: devices.mic.uid, output: devices.output.uid,
+                                        cable: cableLatency(amp: devices.amp, reported: currentReportedLatency))
+    }
+
+    /// The click latency by the measurement with the cable, with its accuracy, for comparing. Nil without one.
+    private func cableLatency(amp: InputDevice, reported: Double?) -> (total: Double, accuracy: Double)? {
+        guard let reported, let part = ampLatencies.part(for: amp.identity), case .measured(let spread, _) = part.origin else {
+            return nil
+        }
+        return (reported + part.seconds, spread / 2 + TimingReview.detectorUncertainty)
+    }
+
+    /// The amp part a take gets from the calibration, when it fits: all of it that the devices do not report, so the
+    /// bars lie where the calibration says. Nil leaves the take on the measurement with the cable.
+    private func calibratedPart(for latency: ClickLatency, output: OutputDevice) -> AmpPart? {
+        guard output.clickKind == .wired, let amp = selectedInput, let mic = calibrationMic else { return nil }
+        let state = calibration.stored.state(amp: amp.uid, mic: mic.uid, output: output.uid,
+                                             cable: cableLatency(amp: amp, reported: latency.reported))
+        switch state {
+        case .calibrated(let result):
+            return AmpPart(seconds: result.total - latency.reported, origin: .calibrated(accuracy: result.accuracy, date: result.date))
+        case .refused(let refusal):
+            show(.warning, tr("%@ This take uses the click latency known without it.", refusal.text))
+            return nil
+        case .notSetUp, .notCalibrated:
+            return nil
+        }
+    }
+
+    /// The key before a session: listens to eight clicks, or asks for the set-up when there was none yet.
+    func calibrate() {
+        guard canCalibrate, let devices = calibrationDevices else { return }
+        if calibrationState == .notSetUp {
+            calibration.problem = nil
+            calibration.showSetup = true
+            return
+        }
+        pausePlayhead()
+        Task {
+            guard await requestMicrophone(), canCalibrate else { return }
+            do {
+                try await calibration.measureClicks(devices, volume: calibrationVolume)
+                switch calibrationState {
+                case .calibrated(let result):
+                    show(.info, tr("Calibrated: the bars of new takes are good to ±%.1f ms.", result.accuracy * 1000))
+                case .refused(let refusal):
+                    show(.warning, refusal.text, sticky: true)
+                case .notSetUp, .notCalibrated, nil:
+                    show(.warning, tr("The devices changed meanwhile. Calibrate again."))
+                }
+            } catch is CancellationError {
+                // Cancelled, or a recording took over.
+            } catch {
+                show(.error, tr("The calibration failed: %@", error.localizedDescription), sticky: true)
+            }
+        }
+    }
+
+    /// Clicks and strums, once for these devices. The sheet shows how it goes and stays open when it fails.
+    func setUpCalibration(distances: MicCalibration.Distances, stringsToMic: Double, keepingStrums: Bool) {
+        guard keepingStrums ? canCalibrate : canSetUpCalibration, let devices = calibrationDevices else { return }
+        pausePlayhead()
+        calibration.problem = nil
+        Task {
+            guard await requestMicrophone(), canCalibrate else { return }
+            do {
+                try await calibration.setUp(devices, distances: distances, stringsToMic: stringsToMic,
+                                            keepingStrums: keepingStrums, volume: calibrationVolume, ampPolicy: inputPolicy)
+                switch calibrationState {
+                case .calibrated(let result):
+                    calibration.showSetup = false
+                    show(.info, tr("Set up and calibrated: the bars of new takes are good to ±%.1f ms.", result.accuracy * 1000))
+                case .refused(let refusal):
+                    calibration.problem = refusal.text
+                case .notSetUp, .notCalibrated, nil:
+                    calibration.problem = tr("The devices changed meanwhile. Calibrate again.")
+                }
+            } catch is CancellationError {
+                // Cancelled, or a recording took over.
+            } catch {
+                calibration.problem = error.localizedDescription
+            }
+        }
+    }
+
+    /// Loud enough for the microphone, also when the click was turned down for playing.
+    private var calibrationVolume: Float { max(metronome.volume, 0.5) }
+
     // MARK: Click latency
 
     var canMeasureLatency: Bool {
-        !isRecording && !isMeasuring && selectedInput != nil && clickOutput != nil && !isListening
+        !isRecording && !isMeasuring && !calibration.isRunning && selectedInput != nil && clickOutput != nil
+            && !isListening
     }
 
     /// The amp part of the input in use now, measured or set by hand; it holds for every click output.

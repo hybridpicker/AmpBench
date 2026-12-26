@@ -473,6 +473,7 @@ private struct ClickModule: View {
                             selection: Binding(get: { model.metronome.countInBars },
                                                set: { value in model.updateMetronome { $0.countInBars = value } }),
                             options: [(0, tr("No count-in")), (1, tr("Count in 1 bar")), (2, tr("Count in 2 bars"))])
+                CalibrationKey()
                 Button("⋯") { showDetails.toggle() }
                     .buttonStyle(.hardwareKey(size: .small))
                     .fixedSize()
@@ -504,6 +505,10 @@ private struct MetronomeDetails: View {
                 Text(tr("Volume"))
             }
             Toggle(tr("Click on"), isOn: Binding(get: { model.metronome.clickEnabled }, set: { _ in model.toggleClick() }))
+            Toggle(tr("Click only on 2 and 4"), isOn: Binding(get: { model.metronome.backbeatOnly },
+                                                             set: { value in model.updateMetronome { $0.backbeatOnly = value } }))
+                .disabled(model.phase != .idle || !MetronomeSettings.hasBackbeat(beatsPerBar: model.metronome.beatsPerBar))
+                .help(tr("On every second beat, in a meter with an even number of beats. A count-in still sounds on every beat."))
             Text(tr("It can only be heard while playing and recording. While playing it is on the playback output, while recording on the click output. A count-in always sounds."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -540,6 +545,7 @@ private struct MetronomeDetails: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Button(tr("Measure latency with a cable …")) { model.showLatencyInfo = true }
                     .disabled(!model.canMeasureLatency)
+                CalibrationDetails()
             }
             Text(tr("The app never puts the click into the file. Outputs of the same device are skipped until a measurement shows that they do not arrive at the input."))
                 .font(.callout)
@@ -556,7 +562,7 @@ private struct MetronomeDetails: View {
             return tr("Measured on %@, spread %.1f ms.", day, spread * 1000)
         case .setByHand:
             return tr("Set by hand.")
-        case nil:
+        case .calibrated, nil:
             return tr("Not measured yet.")
         }
     }

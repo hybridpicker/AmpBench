@@ -74,9 +74,9 @@ final class UISelfTest {
 
     private var window: NSWindow? { RecorderSession.mainWindow }
 
-    private func snapshot(_ name: String) async {
+    private func snapshot(_ name: String, sheet: Bool = false) async {
         await wait(0.25)
-        guard let view = window?.contentView, let data = WindowPicture.png(of: view) else {
+        guard let view = (sheet ? window?.attachedSheet : window)?.contentView, let data = WindowPicture.png(of: view) else {
             note("NOTE no window for snapshot \(name)")
             return
         }
@@ -1387,6 +1387,103 @@ final class UISelfTest {
         }
         await snapshot("timing-band-sixteenths-dark")
         model.setTimingGrid(.quarters)
+        await swungTake()
+        await calibrationChecks()
+    }
+
+    /// Swung eighths with the click on 2 and 4 only: the swing, beats with and without click and the ands apart.
+    private func swungTake() async {
+        let rate = 44_100.0, bars = 8
+        let grid = BeatGrid(bpm: 100, beatsPerBar: 4, offset: 0.35)
+        let offsets = [0.004, -0.012, 0.009, -0.004, 0.012, -0.008, 0.002, 0.006]
+        var samples = [Float](repeating: 0, count: Int((grid.offset + Double(bars) * grid.secondsPerBar + 0.4) * rate))
+        for eighth in 0..<(bars * 8) {
+            let place = Double(eighth / 2) + (eighth % 2 == 0 ? 0 : 0.62)
+            // The beats without a click come a little early.
+            let rushed = eighth % 4 == 0 ? -0.012 : 0
+            let time = grid.offset + place * grid.secondsPerBeat + offsets[eighth % 7] + rushed
+            let pluck = TunerTestSignal.karplusStrong(frequency: 196, sampleRate: rate, seconds: 0.3, amplitude: 0.35,
+                                                      ringTime: 0.1, seed: UInt64(eighth % 4 + 1))
+            let start = Int((time * rate).rounded())
+            for (step, value) in pluck.enumerated() where start + step < samples.count { samples[start + step] += value }
+        }
+        let url = model.store.folder.appendingPathComponent("Swing check.wav")
+        try? WAVWriter.write(samples: samples, sampleRate: rate, channels: 1, to: url)
+        let part = AmpPart(seconds: 0.02, origin: .calibrated(accuracy: 0.0017, date: Date()))
+        let stamp = TimingStamp(clickOnThroughout: true, backbeatOnly: true,
+                                latency: ClickLatency(output: 0.004, input: 0.003, amp: part, outputKind: .wired))
+        let take = Recording(fileName: url.lastPathComponent, createdAt: Date(), duration: Double(samples.count) / rate,
+                             sampleRate: rate, channels: 1, fileBits: 24,
+                             source: SourceFormat(deviceName: InputPolicy.testDeviceName, bits: 24, sampleRate: rate, channels: 1),
+                             grid: grid, timing: stamp)
+        model.store.add(take)
+        try? model.store.save()
+        model.select(take.id)
+        _ = await waitUntil(timeout: 5) { model.currentWaveform != nil }
+        model.setTimingGrid(.swing)
+        check(await waitUntil(timeout: 10) { model.timingOutcome?.review?.resolution == .swing }, "swing eighths get a review",
+              detail: "\(String(describing: model.timingOutcome))")
+        guard let review = model.timingOutcome?.review else { return }
+        check(abs((review.swing ?? 0) - 0.62) < 0.015, "the review finds the swing", detail: "\(review.swing ?? 0)")
+        check(review.parts.map(\.kind) == [.beatsWithClick, .beatsWithoutClick, .ands], "beats with and without click and ands apart",
+              detail: "\(review.parts)")
+        check(review.accuracy == 0.0017, "the review rests on the calibration's accuracy")
+        let percent = Int(((review.swing ?? 0) * 100).rounded())
+        await voiceOverCheck("the timing line reads the swing") { $0.contains { $0.contains(tr("Swing %d %%", percent)) } }
+        for (appearance, suffix) in [(NSAppearance.Name.darkAqua, "dark"), (.aqua, "light")] {
+            NSApp.appearance = NSAppearance(named: appearance)
+            await snapshot("timing-band-swing-\(suffix)")
+        }
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+    }
+
+    /// The calibration on test devices whose click output leads nowhere: it asks for its set-up, says that it heard
+    /// nothing, and neither a failed nor a running one holds up a recording.
+    private func calibrationChecks() async {
+        guard let devices = model.calibrationDevices, devices.output.transport == kAudioDeviceTransportTypeVirtual else {
+            note("NOTE skipped: no silent click output for the calibration")
+            return
+        }
+        check(devices.mic.name.contains("BlackHole"), "a test library never opens the real microphone")
+        check(model.calibrationState == .notSetUp, "without a set-up the calibration says so")
+        model.calibrate()
+        check(model.calibration.showSetup && !model.calibration.isRunning, "the key opens the set-up first, no microphone")
+        await wait(0.6)
+        for (appearance, suffix) in [(NSAppearance.Name.darkAqua, "dark"), (.aqua, "light")] {
+            NSApp.appearance = NSAppearance(named: appearance)
+            await snapshot("calibration-setup-\(suffix)", sheet: true)
+        }
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        model.calibration.showSetup = false
+        await wait(0.6)
+
+        var made = ClickCalibrations()
+        made.keep(.init(difference: -0.008, uncertainty: 0.0004, count: 20, date: Date()), amp: devices.amp.uid, mic: devices.mic.uid)
+        made.keep(.init(), clicks: .init(lag: 0.034, spread: 0.0003, date: Date()), mic: devices.mic.uid, output: devices.output.uid)
+        model.calibration.adoptForTesting(made)
+        if case .calibrated? = model.calibrationState { check(true, "a fitting calibration is in force") } else {
+            check(false, "a fitting calibration is in force", detail: "\(String(describing: model.calibrationState))")
+        }
+        await snapshot("calibrated-deck-dark")
+        made.endSession()
+        model.calibration.adoptForTesting(made)
+        check(model.calibrationState == .notCalibrated, "a new session has to calibrate again")
+
+        model.calibrate()
+        check(await waitUntil(timeout: 5) { model.calibration.isRunning }, "the calibration listens")
+        check(await waitUntil(timeout: 15) { !model.calibration.isRunning }, "it ends by itself")
+        check(model.calibrationState == .notCalibrated, "clicks that were not heard calibrate nothing")
+        await snapshot("calibration-failed-dark")
+
+        model.calibrate()
+        _ = await waitUntil(timeout: 5) { model.calibration.isRunning }
+        await wait(1)
+        model.toggleRecord()
+        check(!model.calibration.isRunning, "recording ends a calibration at once")
+        check(await waitUntil(timeout: 8) { model.isRecording }, "and records")
+        await wait(1)
+        model.stopRecording(note: nil)
+        _ = await waitUntil(timeout: 5) { !model.isRecording }
     }
 
     /// A check through the interface VoiceOver uses. Where the app's accessibility tree cannot be read, such as from

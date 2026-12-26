@@ -179,6 +179,72 @@ extension German {
             "Klick aus",
         "Click on":
             "Klick an",
+        "%@ This take uses the click latency known without it.":
+            "%@ Diese Aufnahme nutzt die Klick-Verzögerung, die ohne sie bekannt ist.",
+        "Calibrated: the bars of new takes are good to ±%.1f ms.":
+            "Kalibriert: Die Takte neuer Aufnahmen stimmen auf ±%.1f ms.",
+        "The devices changed meanwhile. Calibrate again.":
+            "Die Geräte haben sich inzwischen geändert. Bitte noch einmal kalibrieren.",
+        "The calibration failed: %@":
+            "Die Kalibrierung ist gescheitert: %@",
+        "Set up and calibrated: the bars of new takes are good to ±%.1f ms.":
+            "Eingerichtet und kalibriert: Die Takte neuer Aufnahmen stimmen auf ±%.1f ms.",
+        "Listening …":
+            "Hört zu …",
+        "Calibrate":
+            "Kalibrieren",
+        "Stops listening":
+            "Beendet das Zuhören",
+        "Stop the calibration":
+            "Kalibrierung abbrechen",
+        "Calibrate the click through the microphone":
+            "Klick über das Mikrofon kalibrieren",
+        "calibrated":
+            "kalibriert",
+        "not calibrated":
+            "nicht kalibriert",
+        "For the calibration a Spark has to be on USB, and the click has to go to wired speakers.":
+            "Für die Kalibrierung muss ein Spark über USB verbunden sein, und der Klick muss an Lautsprecher mit Kabel gehen.",
+        "Not set up for these devices yet: once, about two minutes.":
+            "Für diese Geräte noch nicht eingerichtet: einmalig, etwa zwei Minuten.",
+        "Set up. Calibrate before a session: a few seconds, without a cable.":
+            "Eingerichtet. Vor dem Üben kalibrieren: wenige Sekunden, ohne Kabel.",
+        "Calibrated at %@, good to ±%.1f ms. New takes rest on it.":
+            "Kalibriert um %@, genau auf ±%.1f ms. Neue Aufnahmen beruhen darauf.",
+        "Set up the calibration …":
+            "Kalibrierung einrichten …",
+        "Set up the click calibration":
+            "Klick-Kalibrierung einrichten",
+        "AmpBench plays eight clicks through “%@” and hears in the Mac's microphone how late they come. Then it hears your strums in the microphone and in “%@”. From both it knows where a note played on the click belongs, without a cable.":
+            "AmpBench spielt acht Klicks über „%@“ und hört im Mikrofon des Mac, wie spät sie ankommen. Danach hört es deine Anschläge im Mikrofon und in „%@“. Aus beidem weiß es, wo ein Ton genau auf dem Klick hingehört, ohne Kabel.",
+        "The microphone is open only meanwhile. Nothing it hears is saved.":
+            "Das Mikrofon ist nur währenddessen offen. Nichts davon wird gespeichert.",
+        "Speakers to the Mac":
+            "Lautsprecher bis Mac",
+        "Your head to the speakers":
+            "Dein Kopf bis Lautsprecher",
+        "Strings to the Mac while strumming":
+            "Saiten bis Mac beim Anschlagen",
+        "Measure with a tape to within 5 cm: sound takes 1.5 ms for half a meter.":
+            "Mit dem Maßband auf 5 cm genau messen: Der Schall braucht 1,5 ms für einen halben Meter.",
+        "Measure the strums again (%d are stored)":
+            "Anschläge neu messen (%d sind gespeichert)",
+        "%d cm":
+            "%d cm",
+        "Listening to the clicks. Keep still for a moment …":
+            "Hört die Klicks. Kurz still halten …",
+        "Now mute the strings with your left hand, hold the guitar close to the Mac and strum single hard strokes.":
+            "Jetzt die Saiten mit der Greifhand dämpfen, die Gitarre nah an den Mac halten und einzelne kräftige Anschläge spielen.",
+        "Nothing comes from the amp. Is the guitar's volume up?":
+            "Vom Verstärker kommt nichts. Ist die Gitarre aufgedreht?",
+        "%d strums agree, at least %d are needed.":
+            "%d Anschläge passen zusammen, mindestens %d sind nötig.",
+        "%d strums agree, good to ±%.1f ms. ±%.1f ms are needed.":
+            "%d Anschläge passen zusammen, genau auf ±%.1f ms. Nötig sind ±%.1f ms.",
+        "Click only on 2 and 4":
+            "Klick nur auf 2 und 4",
+        "On every second beat, in a meter with an even number of beats. A count-in still sounds on every beat.":
+            "Auf jedem zweiten Schlag, in Taktarten mit gerader Schlagzahl. Ein Einzähler klingt weiter auf jedem Schlag.",
         "Click on or off  (N)":
             "Klick an oder aus  (N)",
         "Click on or off (N). It can only be heard while playing and recording.":
