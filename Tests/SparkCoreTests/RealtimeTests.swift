@@ -283,6 +283,34 @@ final class ClickRealtimeTests: XCTestCase {
         XCTAssertEqual(spark_click_beat_count(click), 4)
     }
 
+    func testAfterTheCountInOnlyTwoAndFourSound() {
+        let click = spark_click_create(rate, nil)
+        defer { spark_click_destroy(click) }
+        spark_click_set_tempo(click, 120, 4, 1)
+        // A bar of count-in on all four, then two bars on 2 and 4.
+        spark_click_set_backbeat_from_beat(click, 4)
+        let samples = render(click, frames: 12 * 24_000)
+        XCTAssertEqual(onsets(samples), [0, 1, 2, 3, 5, 7, 9, 11].map { $0 * 24_000 + 1 })
+        XCTAssertEqual(spark_click_beat_count(click), 12, "the silent beats keep counting")
+    }
+
+    func testABeatLeftOutDoesNotCutTheClickBeforeIt() {
+        // Beats 60 ms apart, so the click of beat 4 still rings when the silent beat 1 comes.
+        func ring(backbeat: Bool) -> [Float] {
+            let click = spark_click_create(rate, nil)
+            defer { spark_click_destroy(click) }
+            spark_click_set_tempo(click, 1000, 4, 1)
+            spark_click_set_backbeat_from_beat(click, backbeat ? 0 : -1)
+            return render(click, frames: 6 * 2_880)
+        }
+        let thinned = ring(backbeat: true), all = ring(backbeat: false)
+        let second = 2_880, third = 2 * 2_880, fourth = 3 * 2_880
+        XCTAssertEqual(Array(thinned[second..<third]), Array(all[second..<third]))
+        XCTAssertGreaterThan(thinned[third..<(third + 200)].map { abs($0) }.max()!, 0.002, "it rings on")
+        XCTAssertLessThan(thinned[third..<(third + 200)].map { abs($0) }.max()!, 0.02, "and no new click starts")
+        XCTAssertGreaterThan(thinned[fourth..<(fourth + 200)].map { abs($0) }.max()!, 0.5)
+    }
+
     func testVolumeScalesTheClick() {
         let click = spark_click_create(rate, nil)
         defer { spark_click_destroy(click) }

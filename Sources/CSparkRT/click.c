@@ -24,6 +24,7 @@ struct SparkClick {
     _Atomic uint32_t beats_per_bar;
     _Atomic uint32_t volume_bits;
     _Atomic int64_t mute_from_beat;
+    _Atomic int64_t backbeat_from_beat;
     _Atomic uint64_t beat_count;
     _Atomic uint64_t late_beats;
     _Atomic uint64_t anchor_bits;
@@ -63,6 +64,7 @@ SparkClick *spark_click_create(double sample_rate, SparkClock *_Nullable clock) 
     click->decay = (float)exp(-1.0 / (CLICK_DECAY_SECONDS * sample_rate));
     click->sounding_beat = -1;
     atomic_store(&click->mute_from_beat, -1);
+    atomic_store(&click->backbeat_from_beat, -1);
     spark_click_set_tempo(click, 120, 4, 0.5f);
     return click;
 }
@@ -81,6 +83,10 @@ void spark_click_set_tempo(SparkClick *click, double bpm, uint32_t beats_per_bar
 
 void spark_click_set_mute_from_beat(SparkClick *click, int64_t beat) {
     atomic_store_explicit(&click->mute_from_beat, beat, memory_order_relaxed);
+}
+
+void spark_click_set_backbeat_from_beat(SparkClick *click, int64_t beat) {
+    atomic_store_explicit(&click->backbeat_from_beat, beat, memory_order_relaxed);
 }
 
 /// Finds where beats start in this block. Returns how many were found, in order.
@@ -143,6 +149,7 @@ void spark_click_render(SparkClick *click, float *mono, uint32_t frames, uint64_
     float volume;
     memcpy(&volume, &volume_bits, sizeof(volume));
     int64_t mute_from = atomic_load_explicit(&click->mute_from_beat, memory_order_relaxed);
+    int64_t backbeat_from = atomic_load_explicit(&click->backbeat_from_beat, memory_order_relaxed);
 
     uint32_t indices[MAX_TRIGGERS_PER_BLOCK];
     uint64_t beats[MAX_TRIGGERS_PER_BLOCK];
@@ -152,14 +159,16 @@ void spark_click_render(SparkClick *click, float *mono, uint32_t frames, uint64_
     for (uint32_t index = 0; index < frames; index++) {
         while (next < count && indices[next] == index) {
             uint64_t beat = beats[next];
-            bool accent = beat % beats_per_bar == 0;
+            next++;
+            uint64_t in_bar = beat % beats_per_bar;
+            if (backbeat_from >= 0 && (int64_t)beat >= backbeat_from && in_bar % 2 == 0) continue;
+            bool accent = in_bar == 0;
             double frequency = accent ? ACCENT_FREQUENCY : BEAT_FREQUENCY;
             click->phase = 0;
             click->phase_step = (float)(2.0 * M_PI * frequency / click->sample_rate);
             click->envelope = 1;
             click->amplitude = volume * (accent ? 1.0f : 0.7f);
             click->sounding_beat = (int64_t)beat;
-            next++;
         }
         float sample = 0;
         if (click->envelope > CLICK_END_LEVEL) {

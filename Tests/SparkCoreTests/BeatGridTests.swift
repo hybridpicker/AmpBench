@@ -106,6 +106,18 @@ final class BeatGridTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(MetronomeSettings.self, from: JSONEncoder().encode(settings)), settings)
     }
 
+    func testSettingsFromBeforeTheClickOnTwoAndFourClickOnEveryBeat() throws {
+        let saved = #"{"bpm":100,"beatsPerBar":4,"volume":0.5,"countInBars":1,"clickEnabled":true}"#
+        let old = try JSONDecoder().decode(MetronomeSettings.self, from: Data(saved.utf8))
+        XCTAssertFalse(old.backbeatOnly)
+        var settings = old
+        settings.backbeatOnly = true
+        XCTAssertEqual(try JSONDecoder().decode(MetronomeSettings.self, from: JSONEncoder().encode(settings)), settings)
+        XCTAssertTrue(settings.clicksOnBackbeatOnly)
+        settings.beatsPerBar = 3
+        XCTAssertFalse(settings.clicksOnBackbeatOnly, "a bar of three has no 2 and 4 to leave the others to")
+    }
+
     // MARK: Click in playback
 
     private let rate = 44_100.0
@@ -138,6 +150,24 @@ final class BeatGridTests: XCTestCase {
         let accent = samples[first..<(first + 200)].map { abs($0) }.max() ?? 0
         let beat = samples[second..<(second + 200)].map { abs($0) }.max() ?? 0
         XCTAssertGreaterThan(accent, beat * 1.2)
+    }
+
+    func testPlaybackClicksOnTwoAndFourOnly() {
+        func clicks(_ grid: BeatGrid) -> [Bool] {
+            var samples = [Float](repeating: 0, count: Int(rate * 4.5))
+            samples.withUnsafeMutableBufferPointer {
+                PlaybackClick.mix(into: $0.baseAddress!, count: $0.count, firstFrame: 0, sampleRate: rate, grid: grid,
+                                  volume: 1, backbeatOnly: true)
+            }
+            return (0..<8).map { beat in
+                let start = Int((0.15 + Double(beat) * 0.5) * rate)
+                return (samples[start..<(start + 200)].map { abs($0) }.max() ?? 0) > 0.1
+            }
+        }
+        XCTAssertEqual(clicks(BeatGrid(bpm: 120, beatsPerBar: 4, offset: 0.15)),
+                       [false, true, false, true, false, true, false, true])
+        XCTAssertEqual(clicks(BeatGrid(bpm: 120, beatsPerBar: 3, offset: 0.15)), Array(repeating: true, count: 8),
+                       "a meter without a backbeat keeps every click")
     }
 
     func testClickIsTheSameHoweverPlaybackIsChunked() {

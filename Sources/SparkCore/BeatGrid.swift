@@ -89,13 +89,16 @@ public enum PlaybackClick {
     private static let beatFrequency = 1175.0
 
     public static func mix(into samples: UnsafeMutablePointer<Float>, count: Int, firstFrame: Int64, sampleRate: Double,
-                           grid: BeatGrid, volume: Float) {
+                           grid: BeatGrid, volume: Float, backbeatOnly: Bool = false) {
         guard count > 0, sampleRate > 0, volume > 0, grid.bpm > 0 else { return }
         let tail = -log(endLevel) * decaySeconds
         let start = Double(firstFrame) / sampleRate
         var beat = max(Int(((start - tail - grid.offset) / grid.secondsPerBeat).rounded(.down)), 0)
         let endFrame = firstFrame + Int64(count)
+        // Every second beat only, 2 and 4 in 4/4, in a meter that has them.
+        let isThinned = backbeatOnly && MetronomeSettings.hasBackbeat(beatsPerBar: grid.beatsPerBar)
         while true {
+            if isThinned, beat % grid.beatsPerBar % 2 == 0 { beat += 1 }
             let beatFrame = Int64(((grid.offset + Double(beat) * grid.secondsPerBeat) * sampleRate).rounded())
             if beatFrame >= endFrame { break }
             let isAccent = beat % grid.beatsPerBar == 0

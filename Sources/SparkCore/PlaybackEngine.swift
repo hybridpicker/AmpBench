@@ -122,6 +122,7 @@ public final class PlaybackEngine {
     private var loopRange: (start: Int64, end: Int64)?
     private var idleStop: DispatchWorkItem?
     private var clickGrid: BeatGrid?
+    private var clickOnBackbeatOnly = false
     private var clickVolume: Float = 0
 
     public private(set) var sampleRate: Double = 0
@@ -323,11 +324,12 @@ public final class PlaybackEngine {
     }
 
     /// Mixes a click on the given grid into what plays, or none with nil. Nothing of it reaches a file or an export.
-    /// A new volume arrives with the next chunks, while a new grid restarts the queued audio.
-    public func setClick(_ grid: BeatGrid?, volume: Float) {
+    /// A new volume arrives with the next chunks, while a new grid or other beats restart the queued audio.
+    public func setClick(_ grid: BeatGrid?, volume: Float, backbeatOnly: Bool = false) {
         let changed = queue.sync { () -> Bool in
-            let changed = clickGrid != grid
+            let changed = clickGrid != grid || (grid != nil && clickOnBackbeatOnly != backbeatOnly)
             clickGrid = grid
+            clickOnBackbeatOnly = backbeatOnly
             clickVolume = volume
             return changed
         }
@@ -512,7 +514,7 @@ public final class PlaybackEngine {
             // After the ramps, so a click right on the loop start is not faded away.
             if let clickGrid {
                 PlaybackClick.mix(into: channels[channel], count: count, firstFrame: firstFrame, sampleRate: sampleRate,
-                                  grid: clickGrid, volume: clickVolume)
+                                  grid: clickGrid, volume: clickVolume, backbeatOnly: clickOnBackbeatOnly)
             }
         }
     }

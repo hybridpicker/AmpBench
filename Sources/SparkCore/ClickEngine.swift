@@ -56,7 +56,9 @@ public final class ClickEngine {
         return Double(AudioDevices.outputLatencyFrames(of: deviceID)) / sampleRate
     }
 
-    public func start(device: AudioDeviceID, settings: MetronomeSettings, clock: InputClock? = nil) throws {
+    /// `countInBeats` always sound, whatever beats the click sounds on afterwards.
+    public func start(device: AudioDeviceID, settings: MetronomeSettings, clock: InputClock? = nil,
+                      countInBeats: Int = 0) throws {
         stop()
         var description = AudioComponentDescription(
             componentType: kAudioUnitType_Output,
@@ -104,6 +106,8 @@ public final class ClickEngine {
             sampleRate = hardware.mSampleRate
             deviceID = device
             spark_click_set_tempo(newClick, settings.bpm, UInt32(settings.beatsPerBar), settings.volume)
+            // Before the output starts, so already its first beat follows it.
+            spark_click_set_backbeat_from_beat(newClick, settings.clicksOnBackbeatOnly ? Int64(max(countInBeats, 0)) : -1)
 
             var callback = AURenderCallbackStruct(
                 inputProc: spark_click_output_callback,

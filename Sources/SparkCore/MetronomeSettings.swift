@@ -9,6 +9,9 @@ public struct MetronomeSettings: Codable, Equatable, Sendable {
     public var countInBars: Int
     /// The click sounds while playing or recording, and never in between.
     public var clickEnabled: Bool
+    /// The recorder's click sounds only on every second beat, 2 and 4 in 4/4. A count-in still sounds on all of them.
+    /// Without effect in a meter with an odd number of beats: see `clicksOnBackbeatOnly`.
+    public var backbeatOnly: Bool
     public var pattern: MetronomePattern
     public var trainer: TempoTrainer
 
@@ -16,19 +19,20 @@ public struct MetronomeSettings: Codable, Equatable, Sendable {
     public static let beatsRange: ClosedRange<Int> = 1...16
 
     public init(bpm: Double = 90, beatsPerBar: Int = 4, volume: Float = 0.6, countInBars: Int = 0,
-                clickEnabled: Bool = false, pattern: MetronomePattern = MetronomePattern(),
+                clickEnabled: Bool = false, backbeatOnly: Bool = false, pattern: MetronomePattern = MetronomePattern(),
                 trainer: TempoTrainer = TempoTrainer()) {
         self.bpm = bpm
         self.beatsPerBar = beatsPerBar
         self.volume = volume
         self.countInBars = countInBars
         self.clickEnabled = clickEnabled
+        self.backbeatOnly = backbeatOnly
         self.pattern = pattern
         self.trainer = trainer
     }
 
     private enum CodingKeys: String, CodingKey {
-        case bpm, beatsPerBar, volume, countInBars, clickEnabled, pattern, trainer
+        case bpm, beatsPerBar, volume, countInBars, clickEnabled, backbeatOnly, pattern, trainer
     }
 
     private enum LegacyKeys: String, CodingKey {
@@ -47,12 +51,18 @@ public struct MetronomeSettings: Codable, Equatable, Sendable {
         clickEnabled = try c.decodeIfPresent(Bool.self, forKey: .clickEnabled)
             ?? legacy.decodeIfPresent(Bool.self, forKey: .clickWhileRecording)
             ?? false
+        backbeatOnly = (try? c.decodeIfPresent(Bool.self, forKey: .backbeatOnly)) ?? false
         pattern = (try? c.decodeIfPresent(MetronomePattern.self, forKey: .pattern)) ?? MetronomePattern()
         trainer = (try? c.decodeIfPresent(TempoTrainer.self, forKey: .trainer)) ?? TempoTrainer()
     }
 
     public var countInBeats: Int { countInBars * beatsPerBar }
     public var countInSeconds: Double { Double(countInBeats) * 60 / bpm }
+
+    /// Whether every second beat has a place in this meter: it needs an even number of beats.
+    public static func hasBackbeat(beatsPerBar: Int) -> Bool { beatsPerBar >= 2 && beatsPerBar % 2 == 0 }
+    /// Whether the click leaves out every other beat in the meter set now.
+    public var clicksOnBackbeatOnly: Bool { backbeatOnly && Self.hasBackbeat(beatsPerBar: beatsPerBar) }
 
     /// The level of each beat of the bar, as many as `beatsPerBar`.
     public var levels: [MetronomePattern.Level] { pattern.levels(for: beatsPerBar) }

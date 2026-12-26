@@ -130,6 +130,10 @@ void spark_click_destroy(SparkClick *click);
 void spark_click_set_tempo(SparkClick *click, double bpm, uint32_t beats_per_bar, float volume);
 /// Silences every beat from the given beat number on, also one still ringing. Pass -1 to never mute.
 void spark_click_set_mute_from_beat(SparkClick *click, int64_t beat);
+/// From the given beat number on only every second beat of a bar sounds: 2 and 4 in 4/4. The others start no click but
+/// keep counting, and a click still ringing goes on. Pass -1 for every beat. The audio thread decides beat by beat, so
+/// a count-in that ends at this beat is never cut short or run over.
+void spark_click_set_backbeat_from_beat(SparkClick *click, int64_t beat);
 
 /// Output callback for an AUHAL unit with non-interleaved float buffers. Pass the SparkClick as its reference. [RT]
 extern const AURenderCallback spark_click_output_callback;
