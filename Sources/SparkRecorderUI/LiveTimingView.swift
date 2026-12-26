@@ -4,7 +4,7 @@ import SparkDesign
 import SwiftUI
 
 /// The area "Timing": one dark front, like the tuner and the metronome. On top where the player tends to lie, on a scale
-/// from ahead to behind the click, and how much that varies; below them how the tendency went; at the bottom everything
+/// from behind to ahead of the click, and how much that varies; below them how the tendency went; at the bottom everything
 /// that is set for it: tempo, grid, click and calibration. Single notes do not show: they jump about, and what counts for
 /// practising is where they tend to. Placement is shown, never judged: behind the click may be meant.
 struct LiveTimingView: View {
@@ -164,7 +164,7 @@ struct LiveTimingView: View {
         if timing.resolution == .swing, reading.swing == nil {
             return tr("Finding your swing: so far the beats count.")
         }
-        return tr("Left is ahead of the click, right is behind it.")
+        return tr("Left is behind the click, right is ahead of it.")
     }
 
     private var ready: String {
@@ -308,7 +308,7 @@ enum TimingWords {
     }
 }
 
-/// From 60 ms ahead of the click to 60 ms behind it: the tendency as a needle, and half of the notes as the field around it.
+/// From 60 ms behind the click on the left to 60 ms ahead of it on the right (the owner's choice): the tendency as a needle, and half of the notes as the field around it.
 private struct TendencyScale: View {
     let tendency: LiveTiming.Tendency?
 
@@ -319,10 +319,10 @@ private struct TendencyScale: View {
             let inset: CGFloat = 20, baseline = size.height - 20
             func x(_ offset: Double) -> CGFloat {
                 let clamped = min(max(offset, -Self.range), Self.range)
-                return inset + CGFloat((clamped + Self.range) / (2 * Self.range)) * (size.width - 2 * inset)
+                return inset + CGFloat((Self.range - clamped) / (2 * Self.range)) * (size.width - 2 * inset)
             }
             // What counts as on the click.
-            let zone = CGRect(x: x(-TimingWords.onTheClick), y: 4, width: x(TimingWords.onTheClick) - x(-TimingWords.onTheClick),
+            let zone = CGRect(x: x(TimingWords.onTheClick), y: 4, width: x(-TimingWords.onTheClick) - x(TimingWords.onTheClick),
                               height: baseline - 4)
             context.fill(Path(roundedRect: zone, cornerRadius: 2), with: .color(Theme.device.on.color.opacity(0.13)))
             for step in -6...6 {
@@ -332,12 +332,12 @@ private struct TendencyScale: View {
                                with: .color((step == 0 ? Theme.device.amber : Theme.device.amberDim).color.opacity(step == 0 ? 0.8 : 0.7)),
                                lineWidth: step == 0 ? 1.5 : 1)
                 if step % 2 == 0 {
-                    context.draw(Text(step == 0 ? "0" : step < 0 ? "−\(-step * 10)" : "+\(step * 10)").font(Theme.Fonts.mono(9.5))
+                    context.draw(Text("\(abs(step) * 10)").font(Theme.Fonts.mono(9.5))
                         .foregroundStyle(Theme.device.amberDim), at: CGPoint(x: place, y: baseline + 11))
                 }
             }
             if let tendency {
-                let from = x(tendency.half.lowerBound), to = x(tendency.half.upperBound)
+                let from = x(tendency.half.upperBound), to = x(tendency.half.lowerBound)
                 let half = CGRect(x: from, y: baseline * 0.45, width: max(to - from, 4), height: baseline * 0.4)
                 context.fill(Path(roundedRect: half, cornerRadius: 4), with: .color(Theme.device.amber.color.opacity(0.28)))
                 let place = x(tendency.offset)
@@ -346,7 +346,7 @@ private struct TendencyScale: View {
                 glow.stroke(line(place, from: 18, to: baseline), with: .color(Theme.device.amber.color),
                             style: StrokeStyle(lineWidth: 5, lineCap: .round))
                 if abs(tendency.offset) > Self.range {
-                    let way: CGFloat = tendency.offset > 0 ? 1 : -1
+                    let way: CGFloat = tendency.offset > 0 ? -1 : 1
                     let arrow = Path { path in
                         path.move(to: CGPoint(x: place + way * 6, y: 24))
                         path.addLine(to: CGPoint(x: place + way * 14, y: 30))
@@ -355,9 +355,9 @@ private struct TendencyScale: View {
                     context.stroke(arrow, with: .color(Theme.device.amber.color), style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 }
             }
-            context.draw(Text(tr("ahead")).font(Theme.Fonts.mono(11, weight: .semibold)).foregroundStyle(Theme.device.amberDim),
-                         at: CGPoint(x: 4, y: 8), anchor: .leading)
             context.draw(Text(tr("behind")).font(Theme.Fonts.mono(11, weight: .semibold)).foregroundStyle(Theme.device.amberDim),
+                         at: CGPoint(x: 4, y: 8), anchor: .leading)
+            context.draw(Text(tr("ahead")).font(Theme.Fonts.mono(11, weight: .semibold)).foregroundStyle(Theme.device.amberDim),
                          at: CGPoint(x: size.width - 4, y: 8), anchor: .trailing)
         }
         .frame(maxHeight: .infinity)

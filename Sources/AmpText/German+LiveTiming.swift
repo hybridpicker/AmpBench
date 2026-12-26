@@ -15,7 +15,7 @@ extension German {
         "Last %d notes": "Letzte %d Töne",
         "Half of your notes: %@ to %@": "Die Hälfte deiner Töne: %@ bis %@",
         "How your tendency went": "Verlauf deiner Tendenz",
-        "Left is ahead of the click, right is behind it.": "Links ist vor dem Klick, rechts ist dahinter.",
+        "Left is behind the click, right is ahead of it.": "Links ist hinter dem Klick, rechts ist davor.",
         "Live timing": "Live-Timing",
         "Many notes lie between the grid points. Is “%@” what you play?":
             "Viele Töne liegen zwischen den Rasterpunkten. Spielst du wirklich „%@“?",

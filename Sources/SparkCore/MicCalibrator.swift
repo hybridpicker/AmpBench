@@ -156,45 +156,47 @@ public final class MicCalibrator {
     // MARK: Clicks
 
     static let clicks = 8
-    static let clickTempo = 120.0
 
-    /// Plays eight clicks and measures how late they arrive in the microphone: about six seconds. Clicks that were not
-    /// heard get a second try, louder.
+    /// Plays eight clicks and measures how late they arrive in the microphone. They have the tempo and the bars played to
+    /// afterwards, so they lead into it: six seconds at 120 BPM. Clicks that were not heard get a second try, louder.
     public func measureClicks(mic device: InputDevice, output: OutputDevice, volume: Float = 0.6,
+                              tempo: Double = 120, beatsPerBar: Int = 4,
                               policy: InputPolicy = .calibrationMicrophone) async throws -> MicCalibration.Clicks {
+        var settings = MetronomeSettings(bpm: tempo, beatsPerBar: beatsPerBar, volume: volume)
         do {
-            return try await listenToClicks(mic: device, output: output, volume: volume, policy: policy)
+            return try await listenToClicks(mic: device, output: output, settings: settings, policy: policy)
         } catch MicCalibratorError.clickNotHeard {
-            return try await listenToClicks(mic: device, output: output, volume: max(volume, Self.louder), policy: policy)
+            settings.volume = max(volume, Self.louder)
+            return try await listenToClicks(mic: device, output: output, settings: settings, policy: policy)
         }
     }
 
     static let louder: Float = 0.85
 
-    private func listenToClicks(mic device: InputDevice, output: OutputDevice, volume: Float,
+    private func listenToClicks(mic device: InputDevice, output: OutputDevice, settings: MetronomeSettings,
                                 policy: InputPolicy) async throws -> MicCalibration.Clicks {
         try LatencyProbe.checkOutput(output.clickKind)
         defer { close() }
         guard !isStopped else { throw CancellationError() }
-        let mic = try ListeningInput(device, policy: policy, raiseRate: false, keepSeconds: 12)
+        let duration = Double(Self.clicks) * 60 / settings.bpm
+        let mic = try ListeningInput(device, policy: policy, raiseRate: false, keepSeconds: duration + 5)
         inputs = [mic]
         // What sounds before the first click is the room.
         try await listen(0.6)
         guard let clock = mic.clock else { throw CaptureError.notOpen }
         let engine = ClickEngine()
         click = engine
-        try engine.start(device: output.id, settings: MetronomeSettings(bpm: Self.clickTempo, beatsPerBar: 4, volume: volume),
-                         clock: clock)
+        try engine.start(device: output.id, settings: settings, clock: clock)
         guard let anchor = await engine.waitForAnchor() else {
             throw isStopped ? CancellationError() : MicCalibratorError.clickDidNotStart
         }
         engine.muteAfter(beats: Self.clicks)
-        try await listen(Double(Self.clicks) * 60 / Self.clickTempo + 0.2)
-        return try Self.clicks(in: mic, anchor: anchor)
+        try await listen(duration + 0.2)
+        return try Self.clicks(in: mic, anchor: anchor, tempo: settings.bpm)
     }
 
-    private static func clicks(in mic: ListeningInput, anchor: Double) throws -> MicCalibration.Clicks {
-        let interval = ClickTiming.beatInterval(bpm: clickTempo, inputRate: mic.rate)
+    private static func clicks(in mic: ListeningInput, anchor: Double, tempo: Double) throws -> MicCalibration.Clicks {
+        let interval = ClickTiming.beatInterval(bpm: tempo, inputRate: mic.rate)
         let heard = mic.samples(from: anchor - 0.4 * mic.rate)
         let expected = (0..<clicks).map { anchor + Double($0) * interval - Double(heard.first) }
         guard !mic.isSilent else { throw MicCalibratorError.microphoneIsSilent }

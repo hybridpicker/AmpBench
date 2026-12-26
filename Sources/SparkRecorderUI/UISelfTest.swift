@@ -1550,7 +1550,8 @@ final class UISelfTest {
         defer { notes.stop() }
         notes.update(settings: MetronomeSettings(bpm: 100, beatsPerBar: 4, volume: 0.6))
         note("NOTE the test's notes lie \(Int((expected * 1000).rounded())) ms from the click")
-        check(await waitUntil(timeout: 14) { live.reading.notes.count >= 12 }, "the notes show", detail: "\(live.reading)")
+        check(await waitUntil(timeout: 14) { live.reading.notes.count >= 12 }, "the notes show",
+              detail: "\(live.phase), \(live.problem ?? "no problem"), \(live.reading)")
         let worst = live.reading.notes.map { abs($0.offset - expected) }.max() ?? 9
         check(worst < 0.001, "each where it was played", detail: "worst \(worst * 1000) ms")
         check(!live.reading.isOffTheGrid, "on their grid")

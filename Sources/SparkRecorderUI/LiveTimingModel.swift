@@ -172,8 +172,8 @@ final class LiveTimingModel: ObservableObject {
 
     private func run(_ id: Int) async {
         guard let app else { return }
-        // Read from its first sample, so it holds five seconds even while the window is busy.
-        let tap = AudioTap(capacityFrames: 1 << 18)
+        // Read from its first sample, so it holds five seconds at 192 kHz too: a run must not end because the Mac was busy.
+        let tap = AudioTap(capacityFrames: 1 << 20)
         do {
             try await app.startTuning(with: tap)
             guard id == runID else { return app.stopTuning(with: tap) }

@@ -246,7 +246,7 @@ microphone built into the Mac. It is set up once and then takes a few seconds be
 
 1. Put the Mac and the speakers where they stay while you play, and measure with a tape: the speakers to the Mac, and
    your head to the speakers, both to within 5 cm. Sound takes 1.5 ms for half a meter, so these count.
-2. "Start": eight clicks sound on the speakers. Keep still.
+2. "Start": eight clicks sound on the speakers, in the tempo that is set. Keep still.
 3. Then hold the guitar close to the Mac, about 20 cm from strings to keyboard, mute the strings with your left hand and
    strum single hard strokes, with the amp turned down. The sheet counts the strums that agree. It ends by itself once
    their mean is known to 0.4 ms, usually after 12 to 30 strums.
@@ -282,10 +282,10 @@ Everything it needs is on one page.
 1. Choose the tempo and what you play: quarters, eighths, swing eighths, triplets or sixteenths. "Only on 2 and 4"
    thins the click out.
 2. `Space`, or the key "Start". If the calibration of this session is missing, the key says "Calibrate and start": eight
-   clicks for the microphone, then it goes on by itself. "Without" starts on the measurement with the cable instead, if
+   clicks for the microphone in the same tempo, then it goes on by itself. "Without" starts on the measurement with the cable instead, if
    there is one. Without any of them the key opens the set-up first (see above).
 3. One bar of count-in, then play. From the fourth note on the needle shows your tendency over the last 16 notes: left is
-   ahead of the click, right is behind it, and the green field reaches 10 ms to either side. It is the middle one of these
+   behind the click, right is ahead of it, and the green field reaches 10 ms to either side. It is the middle one of these
    notes, so a slip or a wrong note hardly moves it. The field around the needle holds half of the notes; "Variation" is
    how far it reaches to either side. The line below shows how the tendency went over the last 32 notes.
 4. `Space` again stops and closes the input. The display then shows the tendency of all notes of the run. The notes

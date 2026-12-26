@@ -2328,7 +2328,7 @@ final class AppModel: ObservableObject {
         Task {
             guard await requestMicrophone(), canCalibrate else { return }
             do {
-                try await calibration.measureClicks(devices, volume: calibrationVolume)
+                try await calibration.measureClicks(devices, click: calibrationClick)
                 switch calibrationState {
                 case .calibrated(let result):
                     if let next { return next() }
@@ -2355,7 +2355,7 @@ final class AppModel: ObservableObject {
             guard await requestMicrophone(), canCalibrate else { return }
             do {
                 try await calibration.setUp(devices, distances: distances, stringsToMic: stringsToMic,
-                                            keepingStrums: keepingStrums, volume: calibrationVolume, ampPolicy: inputPolicy)
+                                            keepingStrums: keepingStrums, click: calibrationClick, ampPolicy: inputPolicy)
                 switch calibrationState {
                 case .calibrated(let result):
                     calibration.showSetup = false
@@ -2443,7 +2443,11 @@ final class AppModel: ObservableObject {
     }
 
     /// Loud enough for the microphone, also when the click was turned down for playing.
-    private var calibrationVolume: Float { max(metronome.volume, 0.5) }
+    private var calibrationClick: MetronomeSettings {
+        var click = metronome
+        click.volume = max(click.volume, 0.5)
+        return click
+    }
 
     // MARK: Click latency
 

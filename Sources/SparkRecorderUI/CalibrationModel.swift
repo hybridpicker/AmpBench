@@ -57,18 +57,20 @@ final class CalibrationModel: ObservableObject {
     }
 
     /// Measures the clicks of this session: a few seconds.
-    func measureClicks(_ devices: Devices, volume: Float) async throws {
+    func measureClicks(_ devices: Devices, click: MetronomeSettings) async throws {
         let clicks = try await run(.clicks) {
-            try await $0.measureClicks(mic: devices.mic, output: devices.output, volume: volume, policy: micPolicy)
+            try await $0.measureClicks(mic: devices.mic, output: devices.output, volume: click.volume, tempo: click.bpm,
+                                       beatsPerBar: click.beatsPerBar, policy: micPolicy)
         }
         stored.begin(clicks, mic: devices.mic.uid, output: devices.output.uid)
     }
 
     /// Clicks, then the strums unless `keepingStrums`. Nothing is kept unless all of it worked.
     func setUp(_ devices: Devices, distances: MicCalibration.Distances, stringsToMic: Double, keepingStrums: Bool,
-               volume: Float, ampPolicy: InputPolicy) async throws {
+               click: MetronomeSettings, ampPolicy: InputPolicy) async throws {
         let clicks = try await run(.clicks) {
-            try await $0.measureClicks(mic: devices.mic, output: devices.output, volume: volume, policy: micPolicy)
+            try await $0.measureClicks(mic: devices.mic, output: devices.output, volume: click.volume, tempo: click.bpm,
+                                       beatsPerBar: click.beatsPerBar, policy: micPolicy)
         }
         if !keepingStrums {
             let strums = try await run(.strums(.init())) { calibrator in

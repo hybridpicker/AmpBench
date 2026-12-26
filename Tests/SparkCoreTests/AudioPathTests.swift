@@ -455,6 +455,14 @@ final class AudioPathTests: XCTestCase {
         let clicks = try await MainActor.run {
             Task { try await MicCalibrator().measureClicks(mic: input, output: output, policy: InputPolicy.testDevices.listening) }
         }.value
+        // The tempo and the bars of what is played afterwards do not change what is measured.
+        for (tempo, beats) in [(81.0, 3), (240.0, 4)] {
+            let other = try await MainActor.run {
+                Task { try await MicCalibrator().measureClicks(mic: input, output: output, tempo: tempo, beatsPerBar: beats,
+                                                               policy: InputPolicy.testDevices.listening) }
+            }.value
+            XCTAssertEqual(other.lag, clicks.lag, accuracy: 0.0003, "\(tempo) BPM")
+        }
         let probe = try await MainActor.run {
             Task { try await LatencyProbe.measure(input: input, output: output, beats: 8, bpm: 150, inputPolicy: .testDevices) }
         }.value

@@ -658,7 +658,7 @@ Live timing while playing came after it (see "Live timing" below), then Linux; t
       D = (click in the mic − click sent) + (strum in the amp − strum in the mic) + (strings to mic + speakers to player − speakers to mic) / 343 m/s
 
   The microphone's own delay is in the first and the second part and cancels, so it need not be known.
-  - *What repeats:* eight clicks at 120 BPM (about six seconds) before a session. The strums belong to an amp and a
+  - *What repeats:* eight clicks in the tempo that is set (six seconds at 120 BPM) before a session. The strums belong to an amp and a
     microphone, the distances to a microphone and an output; both are asked for once and stored in the app's settings.
     The clicks are never stored: they count for this session, at most twelve hours, and go when the output, the
     microphone or the amp changes or is unplugged, and after sleep.
@@ -790,6 +790,8 @@ while playing. Built on the Mac as the area Timing (⇧⌘5).
   where they tend to. The needle is the median of the last 16 notes, the field around it their middle half
   (`LiveTiming.Tendency`). In that first run 4 of the last 32 notes lay beyond 60 ms: the mean said +2.8 ms and the
   standard deviation 59.7 ms, which told the player nothing. A take's review keeps mean and standard deviation.
+- **Behind is on the left** (the owner's choice, 2026-12-26), so the scale carries no signs; the numbers keep them, plus is
+  later as everywhere.
 - **Placement is not judged.** The needle has no red. The green field of ±10 ms only names what is "on the click".
 - **Clicks in a loud room.** On 2026-12-26 the calibration twice heard 0 of 8 clicks although they sounded. A click has to
   stand four times above the loudest sample before the first one. A test in the owner's room, levels only, found the
@@ -1249,7 +1251,9 @@ For every device, without exception:
   undo, German, no shortcut twice). Pictures looked at in dark, light, German and at the smallest window on both.
   The Linux tests also run on a Mac headless (linux/README.md, "Code"); there two timing tests
   (`test_the_tuner_listens_only_while_its_area_shows`, `test_demo_engine_records_a_real_take`) sometimes fail in a
-  full run under load and pass alone (2026-11-15).
+  full run under load and pass alone (2026-11-15). On 2026-12-26 tests of that kind held back the laptop's install
+  four times; the recording and click tests now wait for sound instead of a fixed time, and for the made-up helper up
+  to 30 s. Window tests can still time out on a very busy machine.
 - Icon: looked at in 1024 and 32 px.
 
 ## Open and next
