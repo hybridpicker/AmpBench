@@ -13,6 +13,7 @@ public enum CaptureError: LocalizedError {
     case notOpen
     case alreadyRecording
     case inputNotAllowed(String)
+    case listeningOnly
 
     public var errorDescription: String? {
         switch self {
@@ -23,6 +24,7 @@ public enum CaptureError: LocalizedError {
         case .alreadyRecording: return tr("A recording is already running.")
         case .inputNotAllowed(let name):
             return tr("“%@” is not allowed as an input. AmpBench records only from a Spark over USB.", name)
+        case .listeningOnly: return tr("This input is only listened to. Nothing of it is recorded.")
         }
     }
 }
@@ -260,6 +262,7 @@ public final class CaptureEngine {
     /// Files are always 24 bits so a 16-bit source stays lossless and later processing has headroom. This adds no
     /// detail beyond what the source delivers, so the UI reports the source format separately.
     public func startRecording(to destination: URL, gateFrame: Int64? = nil) throws {
+        guard inputPolicy.mayRecord else { throw CaptureError.listeningOnly }
         guard let capture else { throw CaptureError.notOpen }
         guard file == nil else { throw CaptureError.alreadyRecording }
 

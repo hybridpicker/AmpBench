@@ -446,6 +446,56 @@ final class AudioPathTests: XCTestCase {
         XCTAssertLessThan(result.spread, 0.0005)
     }
 
+    /// The calibration's clicks through the loop, which stands in for speakers and microphone.
+    func testTheCalibrationHearsItsClicksAndKeepsNoSound() async throws {
+        let (input, output) = (self.input!, self.output!)
+        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+            throw XCTSkip("no microphone permission for the test process")
+        }
+        let clicks = try await MainActor.run {
+            Task { try await MicCalibrator().measureClicks(mic: input, output: output, policy: InputPolicy.testDevices.listening) }
+        }.value
+        let probe = try await MainActor.run {
+            Task { try await LatencyProbe.measure(input: input, output: output, beats: 8, bpm: 150, inputPolicy: .testDevices) }
+        }.value
+        XCTAssertEqual(clicks.lag, probe.measured, accuracy: 0.0005, "the same way as the measurement with the cable")
+        XCTAssertLessThan(clicks.spread, 0.0005)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.url.path), [])
+    }
+
+    func testAStoppedCalibrationClosesTheInputAtOnceSoARecordingCanStart() async throws {
+        let (input, output) = (self.input!, self.output!)
+        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+            throw XCTSkip("no microphone permission for the test process")
+        }
+        let url = folder.file("after-the-calibration.wav")
+        let seconds = try await MainActor.run {
+            Task { () -> Double in
+                let calibrator = MicCalibrator()
+                let running = Task {
+                    try await calibrator.measureClicks(mic: input, output: output, policy: InputPolicy.testDevices.listening)
+                }
+                try await Task.sleep(nanoseconds: 1_500_000_000)
+                calibrator.stop()
+                let capture = CaptureEngine(inputPolicy: .testDevices)
+                try capture.open(device: input)
+                try capture.startRecording(to: url)
+                do {
+                    _ = try await running.value
+                    XCTFail("a stopped calibration must give no result")
+                } catch {
+                    XCTAssertTrue(error is CancellationError, "\(error)")
+                }
+                try await Task.sleep(nanoseconds: 1_000_000_000)
+                let result = capture.stopRecording()
+                capture.close()
+                XCTAssertNil(result?.writeError)
+                return result?.seconds ?? 0
+            }
+        }.value
+        XCTAssertGreaterThan(seconds, 0.8)
+    }
+
     func testGateStartsTheFileAtTheRequestedMoment() throws {
         let capture = CaptureEngine(inputPolicy: .testDevices)
         try requireMicrophone(capture)

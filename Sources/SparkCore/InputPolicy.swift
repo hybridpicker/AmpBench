@@ -12,10 +12,16 @@ public struct InputPolicy: Sendable {
     public static let testDeviceName = "SparkRecorder Test Device"
 
     private let rule: @Sendable (_ name: String, _ transport: UInt32) -> Bool
+    /// False for a listener: the capture engine then refuses to write a file, whatever asks for one.
+    public let mayRecord: Bool
 
-    private init(rule: @escaping @Sendable (_ name: String, _ transport: UInt32) -> Bool) {
+    private init(mayRecord: Bool = true, rule: @escaping @Sendable (_ name: String, _ transport: UInt32) -> Bool) {
+        self.mayRecord = mayRecord
         self.rule = rule
     }
+
+    /// The same devices, but only to listen to.
+    public var listening: InputPolicy { InputPolicy(mayRecord: false, rule: rule) }
 
     public func allows(name: String, transport: UInt32) -> Bool {
         rule(name, transport)
@@ -51,7 +57,13 @@ public struct InputPolicy: Sendable {
 
     /// Any device, for a listener that only reads, such as the tuner on an input that is not a Spark. Never used for
     /// recording: the recorder's engine always has `sparkOnly` or a test policy.
-    public static let listenOnly = InputPolicy { _, _ in true }
+    public static let listenOnly = InputPolicy(mayRecord: false) { _, _ in true }
+
+    /// The Mac's own microphone, for the click calibration. It hears the clicks and a few strums, and nothing of it is
+    /// ever written.
+    public static let calibrationMicrophone = InputPolicy(mayRecord: false) { _, transport in
+        transport == kAudioDeviceTransportTypeBuiltIn
+    }
 
     /// No device at all, standing in for "no amp connected".
     public static let nothing = InputPolicy { _, _ in false }
