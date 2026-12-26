@@ -133,15 +133,22 @@ def test_unique_names_and_auto_level(tmp_path):
     assert store.auto_level_gain(-10.0) == 9.0 and store.auto_level_gain(-0.5) == 0.0 and store.auto_level_gain(-80) == 30.0
 
 
+def wait_until(condition, seconds=15.0):
+    """The input is a process of its own, which a busy machine starts late: waits for what it delivers, not for a time."""
+    end = time.monotonic() + seconds
+    while not condition() and time.monotonic() < end:
+        time.sleep(0.01)
+
+
 def test_demo_engine_records_a_real_take(tmp_path):
     engine = demo_engine()
     device = demo_devices()[0]
     engine.open(device)
-    time.sleep(0.4)
+    wait_until(lambda: engine.meter.level > 0.05)
     assert engine.meter.level > 0.05, "the meter moves while the input is only checked"
     path = tmp_path / "t.wav"
     engine.start_recording(path)
-    time.sleep(1.0)
+    wait_until(lambda: engine.recorded_frames >= 48000)
     result = engine.stop_recording()
     engine.close()
     assert result.finalized and 0.7 < result.seconds < 1.6

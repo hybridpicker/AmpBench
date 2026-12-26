@@ -282,7 +282,10 @@ def test_no_safe_output_means_no_count_in(tmp_path, settings):
     assert recorder.click_output is None
     recorder.start()
     assert recorder.phase == "recording"
-    run_for(recorder, 0.3)
+    # The input is a process of its own; on a busy machine nothing has arrived after a fixed time, and no take is kept.
+    end = time.monotonic() + 15
+    while recorder.engine.recorded_frames < 0.2 * RATE and time.monotonic() < end:
+        run_for(recorder, 0.05)
     recorder.stop()
     assert "grid" not in take_of(recorder)[0]
     assert any("No safe output" in text for _, text in messages)
