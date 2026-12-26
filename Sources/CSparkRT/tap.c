@@ -14,6 +14,8 @@ struct SparkTap {
     _Atomic uint64_t overruns;
     _Atomic uint64_t sample_rate_bits;
     _Atomic uint32_t epoch;
+    /// The writer's own number of the stream's first frame, -1 until it wrote one.
+    _Atomic int64_t first_frame;
 };
 
 static uint32_t next_power_of_two(uint32_t value) {
@@ -30,6 +32,7 @@ SparkTap *spark_tap_create(uint32_t capacity_frames) {
     tap->buffer = malloc(bytes);
     // Writing every page makes it resident, so the audio thread never faults one in.
     memset(tap->buffer, 0, bytes);
+    atomic_store_explicit(&tap->first_frame, -1, memory_order_relaxed);
     return tap;
 }
 
@@ -49,6 +52,7 @@ void spark_tap_begin(SparkTap *tap, double sample_rate) {
     uint64_t bits;
     memcpy(&bits, &sample_rate, sizeof(bits));
     atomic_store_explicit(&tap->sample_rate_bits, bits, memory_order_relaxed);
+    atomic_store_explicit(&tap->first_frame, -1, memory_order_relaxed);
     atomic_fetch_add_explicit(&tap->epoch, 1, memory_order_release);
 }
 
@@ -81,6 +85,15 @@ void spark_tap_write(SparkTap *tap, const float *interleaved, uint32_t frames, u
         tap->buffer[(head + frame) & tap->mask] = sum * scale;
     }
     atomic_store_explicit(&tap->head, head + count, memory_order_release);
+}
+
+void spark_tap_place(SparkTap *tap, int64_t frame) {
+    if (atomic_load_explicit(&tap->first_frame, memory_order_relaxed) >= 0) return;
+    atomic_store_explicit(&tap->first_frame, frame, memory_order_release);
+}
+
+int64_t spark_tap_first_frame(const SparkTap *tap) {
+    return atomic_load_explicit(&tap->first_frame, memory_order_acquire);
 }
 
 uint32_t spark_tap_read(SparkTap *tap, float *destination, uint32_t max_frames) {

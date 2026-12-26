@@ -96,5 +96,5 @@ Something a timing review says about a take that does not stop the review, such 
 _Avoid_: Warning, error
 
 **Live timing**:
-The early-or-late signal shown right after each note while playing. It is planned after the timing review.
-_Avoid_: Timing meter
+Playing to a click in the area Timing and seeing after each note how far ahead of the click or behind it that note was. Nothing is recorded; stopping gives the review a take of the same notes would get.
+_Avoid_: Timing meter, timing mode

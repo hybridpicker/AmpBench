@@ -23,7 +23,8 @@ in one PipeWire client, the Linux form of `Sources/CSparkRT` (`clock.c`, `click.
 the Python ports of SparkCore and SparkControl. Linux lacks since 2026-12-26: the click on 2 and 4 alone
 (`spark_click_set_backbeat_from_beat` in `click.c` has no counterpart in `ampbench-rt.c`, and no caller there would use
 it), `NoteDetector` with strums by their middle (`timing_review.py` still ports `OnsetDetector` and counts a chord by
-its first string), swing eighths, and the calibration through the microphone (`MicCalibration`, `MicCalibrator`).
+its first string), swing eighths, the calibration through the microphone (`MicCalibration`, `MicCalibrator`), and live timing
+(`LiveTiming`, the area Timing).
 `fake_rt.py` speaks the protocol of `ampbench-rt` for the tests. Without PipeWire on
 the Mac, the helper is tried in a Podman container with PipeWire and a `pw-loopback` as the cable
 ([linux/README.md](../linux/README.md#code)).
@@ -53,7 +54,7 @@ Sources/SparkCore       Capture, library, repair, edits, playback, export, stati
 Sources/SparkDesign     The design: colors, keys, lamps, displays, knobs, pedals (SwiftUI, no app code)
 Sources/SparkControl    The amp's Bluetooth control protocol, the model catalog, the preset library and the Kemper
                         import (reading backups and rigs, translating them to recipes), without Bluetooth code
-Sources/SparkRecorderUI The deck and the area Record: window parts, menus, keys, self-test, headless audio commands
+Sources/SparkRecorderUI The deck and the areas Record and Timing: window parts, menus, keys, self-test, headless audio commands
 Sources/SparkPresetsUI  The area Presets: sidebar, editor, menus and the Bluetooth link (CoreBluetooth)
 Sources/SparkTunerUI    The area Tuner: its front and menus; no Bluetooth of its own, no sound
 Sources/SparkMetronomeUI The area Metronome: its front, model and menus; the tempo through MetronomeTempo
@@ -116,7 +117,8 @@ goes to a silent virtual output, and the presets live in its subfolder `Presets`
 
 Other scenarios are `legacy`, `crash-start`, `crash-verify`, `realwindow`, `pictures` and `sound` (a take keeps a
 made-up sound, and an amp action that fails during the recording must not end it) and `timing` (the timing band of a
-generated take, in both appearances, folded and in the smallest window). Two more cover the Spark-only rule
+generated take, in both appearances, folded and in the smallest window) and `live` (live timing on BlackHole: the test
+plays notes at known places on the input's clock, and each has to show there within 1 ms). Two more cover the Spark-only rule
 and take an extra option: `nospark` with `--test-input none`, and `reconnect` with `--test-input aggregate`.
 `--menu-dump <file>` lists every menu item with its key and state, once with each area in front, and checks with a real
 key press that a Presets key reaches Presets only while that area shows. `--live-selftest <log>` edits a copy of slot 1

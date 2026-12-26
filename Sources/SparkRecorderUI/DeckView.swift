@@ -431,6 +431,7 @@ private struct BluetoothLamp: View {
 
 private struct ClickModule: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var liveTiming: LiveTimingModel
     @EnvironmentObject private var meter: MeterState
     @State private var showDetails = false
 
@@ -439,7 +440,9 @@ private struct ClickModule: View {
             HStack(spacing: 8) {
                 beatLamps
                 Button(action: model.toggleClick) {
-                    Lamp(model.metronome.clickEnabled ? tr("On · N") : tr("Off · N"), isOn: model.metronome.clickEnabled)
+                    // Live timing always plays its click.
+                    let isOn = model.metronome.clickEnabled || liveTiming.isActive
+                    Lamp(isOn ? tr("On · N") : tr("Off · N"), isOn: isOn)
                 }
                 .buttonStyle(.plain)
                 .help(tr("Click on or off (N). It can only be heard while playing and recording."))

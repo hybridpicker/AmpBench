@@ -18,6 +18,7 @@ struct StudioShortcutsSheet: View {
         (tr("Everywhere"), .everywhere), (tr("Record area"), .recording), (tr("Presets area"), .presets),
         (tr("Tuner area"), .tuner),
         (tr("Metronome area"), .metronome),
+        (tr("Timing area"), .timing),
     ]
 
     var body: some View {

@@ -27,6 +27,13 @@ public final class AudioTap: @unchecked Sendable {
     /// Changes whenever a new stream begins, such as after the input was reopened. The reader then starts over.
     public var epoch: UInt32 { spark_tap_epoch(pointer) }
 
+    /// The input frame, counted like the input's clock, of the first sample of this stream. Nil before it arrived.
+    /// It holds while nothing was dropped, for a tap that is read from the stream's beginning.
+    public var firstFrame: Int64? {
+        let frame = spark_tap_first_frame(pointer)
+        return frame >= 0 ? frame : nil
+    }
+
     /// Frames dropped because the reader fell behind.
     public var overruns: UInt64 { spark_tap_overruns(pointer) }
 

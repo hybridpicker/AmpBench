@@ -1,3 +1,4 @@
+import AmpText
 import AppKit
 import Combine
 import CoreAudio
@@ -58,6 +59,17 @@ public final class RecorderHost {
 
     /// Waveform, transport and library: the area "Record".
     public var workspace: AnyView { AnyView(RecorderWorkspace().recorderEnvironment(model)) }
+
+    /// The area "Timing": the notes against the click while they are played.
+    public var timing: AnyView { AnyView(LiveTimingView().recorderEnvironment(model)) }
+
+    /// Starts or stops live timing, as its main key does: it calibrates first where that is due.
+    public func toggleTiming() { model.liveTiming.toggle() }
+    public func stopTiming() { model.liveTiming.stop() }
+    public var isTimingActive: Bool { model.liveTiming.isActive }
+
+    /// Shows the area "Timing" with made-up notes, for pictures. Nothing is opened. Nil ends it.
+    public func showTimingDemo(_ demo: TimingDemo?) { model.liveTiming.showDemo(demo) }
 
     /// The recorder's message, for showing it while the other area is in front.
     public var banner: AnyView { AnyView(RecorderBannerSlot().recorderEnvironment(model)) }
@@ -143,7 +155,8 @@ public final class RecorderHost {
     /// Fires whenever the recorder's state changes: tempo, pieces, recording or playing.
     public var changes: AnyPublisher<Void, Never> {
         model.objectWillChange.map { _ in () }
-            .merge(with: model.playhead.$isPlaying.removeDuplicates().map { _ in () })
+            .merge(with: model.playhead.$isPlaying.removeDuplicates().map { _ in () },
+                   model.liveTiming.$phase.removeDuplicates().map { _ in () })
             .eraseToAnyPublisher()
     }
 
@@ -159,8 +172,8 @@ public final class RecorderHost {
         model.keepTempo(inPiece: id)
     }
 
-    /// Recording, counting in or playing a take: their own click uses the tempo then.
-    public var usesTempo: Bool { model.phase != .idle || model.playhead.isPlaying }
+    /// Recording, counting in, playing a take or live timing: their own click uses the tempo then.
+    public var usesTempo: Bool { model.phase != .idle || model.playhead.isPlaying || model.liveTiming.isActive }
 
     /// The output the deck plays on, nil for the system's.
     public var outputID: AudioDeviceID? { model.outputID }
@@ -254,6 +267,7 @@ extension View {
             .environmentObject(model.playhead)
             .environmentObject(model.live)
             .environmentObject(model.calibration)
+            .environmentObject(model.liveTiming)
     }
 }
 
@@ -278,5 +292,42 @@ public struct RecorderMenus: Commands {
 
     public var body: some Commands {
         AppCommands(model: model, isActive: isActive)
+    }
+}
+
+/// The menu of the area "Timing".
+public struct TimingMenus: Commands {
+    @ObservedObject private var timing: LiveTimingModel
+    private let model: AppModel
+    private let isActive: Bool
+
+    public init(_ host: RecorderHost, isActive: Bool) {
+        timing = host.model.liveTiming
+        model = host.model
+        self.isActive = isActive
+    }
+
+    public var body: some Commands {
+        CommandMenu(tr("Timing")) {
+            Button((timing.isActive ? tr("Stop live timing") : tr("Start live timing")) + "  (" + tr("Space") + ")") { timing.toggle() }
+                .disabled(!isActive)
+            Divider()
+            Button(tr("Tap tempo"), action: model.tap)
+                .keyboardShortcut(owned(KeyboardShortcut("t", modifiers: .command)))
+                .disabled(!isActive)
+            Button(tr("1 BPM faster")) { model.updateMetronome { $0.bpm += 1 } }
+                .keyboardShortcut(owned(KeyboardShortcut(.upArrow, modifiers: .command)))
+                .disabled(!isActive)
+            Button(tr("1 BPM slower")) { model.updateMetronome { $0.bpm -= 1 } }
+                .keyboardShortcut(owned(KeyboardShortcut(.downArrow, modifiers: .command)))
+                .disabled(!isActive)
+            Divider()
+            Button(tr("Set up the calibration …"), action: timing.setUp)
+                .disabled(!isActive || !model.canCalibrate)
+        }
+    }
+
+    private func owned(_ shortcut: KeyboardShortcut) -> KeyboardShortcut? {
+        isActive ? shortcut : nil
     }
 }

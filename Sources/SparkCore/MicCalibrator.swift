@@ -153,9 +153,21 @@ public final class MicCalibrator {
     static let clicks = 8
     static let clickTempo = 120.0
 
-    /// Plays eight clicks and measures how late they arrive in the microphone: about six seconds.
+    /// Plays eight clicks and measures how late they arrive in the microphone: about six seconds. Clicks that were not
+    /// heard get a second try, louder: a single knock just before them is enough to drown them all.
     public func measureClicks(mic device: InputDevice, output: OutputDevice, volume: Float = 0.6,
                               policy: InputPolicy = .calibrationMicrophone) async throws -> MicCalibration.Clicks {
+        do {
+            return try await listenToClicks(mic: device, output: output, volume: volume, policy: policy)
+        } catch MicCalibratorError.clickNotHeard {
+            return try await listenToClicks(mic: device, output: output, volume: max(volume, Self.louder), policy: policy)
+        }
+    }
+
+    static let louder: Float = 0.85
+
+    private func listenToClicks(mic device: InputDevice, output: OutputDevice, volume: Float,
+                                policy: InputPolicy) async throws -> MicCalibration.Clicks {
         try LatencyProbe.checkOutput(output.clickKind)
         defer { close() }
         guard !isStopped else { throw CancellationError() }

@@ -103,6 +103,11 @@ double spark_tap_sample_rate(const SparkTap *tap);
 uint32_t spark_tap_epoch(const SparkTap *tap);
 /// Writes the average of the channels. When the reader is behind, the newest frames are dropped and counted. [RT]
 void spark_tap_write(SparkTap *tap, const float *interleaved, uint32_t frames, uint32_t channels);
+/// Says which of the writer's frames the next one written is. Only the first call of a stream counts, so a reader that
+/// joins an open input knows where it came in. [RT]
+void spark_tap_place(SparkTap *tap, int64_t frame);
+/// The writer's number of the stream's first frame, -1 before it wrote one. Holds as long as nothing was dropped.
+int64_t spark_tap_first_frame(const SparkTap *tap);
 /// Reads up to `max_frames` frames, oldest first. Returns how many were read.
 uint32_t spark_tap_read(SparkTap *tap, float *destination, uint32_t max_frames);
 /// Drops everything written so far, for a reader that starts over.

@@ -202,6 +202,8 @@ final class AppModel: ObservableObject {
     let inputPolicy: InputPolicy
     /// The click calibration through the speakers and the Mac's microphone.
     let calibration: CalibrationModel
+    /// The area Timing: the notes against the click while they are played.
+    let liveTiming: LiveTimingModel
     /// The Mac's own microphone, only ever listened to for the calibration.
     @Published private(set) var calibrationMic: InputDevice?
     private let capture: CaptureEngine
@@ -276,6 +278,7 @@ final class AppModel: ObservableObject {
     init(folder: URL, defaults: UserDefaults, inputPolicy: InputPolicy, micPolicy: InputPolicy = .calibrationMicrophone) {
         store = LibraryStore(folder: folder)
         calibration = CalibrationModel(defaults: defaults, micPolicy: micPolicy)
+        liveTiming = LiveTimingModel(defaults: defaults)
         self.defaults = defaults
         self.inputPolicy = inputPolicy
         capture = CaptureEngine(inputPolicy: inputPolicy)
@@ -301,6 +304,7 @@ final class AppModel: ObservableObject {
             metronome = MetronomeSettings()
         }
         if let raw = defaults.string(forKey: "currentPiece") { currentPieceID = UUID(uuidString: raw) }
+        liveTiming.app = self
     }
 
     /// Runs once the window exists. Recovery comes first, so an interrupted take is back before anything else.
@@ -811,8 +815,9 @@ final class AppModel: ObservableObject {
     }
 
     private func beginRecording() {
-        // Recording comes first: it ends a calibration at once and never waits for one.
+        // Recording comes first: it ends a calibration or live timing at once and never waits for one.
         calibration.cancel()
+        liveTiming.stop()
         startRequestID += 1
         let request = startRequestID
         phase = .preparing
@@ -1515,6 +1520,8 @@ final class AppModel: ObservableObject {
             show(.warning, reason)
             return
         }
+        // Two clicks at once help nobody.
+        liveTiming.stop()
         do {
             try playback.play()
             playhead.isPlaying = true
@@ -2307,9 +2314,11 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// The key before a session: listens to eight clicks, or asks for the set-up when there was none yet.
-    func calibrate() {
+    /// The key before a session: listens to eight clicks, or asks for the set-up when there was none yet. `then` runs
+    /// once the calibration holds, in place of the message about it.
+    func calibrate(then next: (@MainActor () -> Void)? = nil) {
         guard canCalibrate, let devices = calibrationDevices else { return }
+        liveTiming.stop()
         if calibrationState == .notSetUp {
             calibration.problem = nil
             calibration.showSetup = true
@@ -2322,6 +2331,7 @@ final class AppModel: ObservableObject {
                 try await calibration.measureClicks(devices, volume: calibrationVolume)
                 switch calibrationState {
                 case .calibrated(let result):
+                    if let next { return next() }
                     show(.info, tr("Calibrated: the bars of new takes are good to ±%.1f ms.", result.accuracy * 1000))
                 case .refused(let refusal):
                     show(.warning, refusal.text, sticky: true)
@@ -2361,6 +2371,75 @@ final class AppModel: ObservableObject {
                 calibration.problem = error.localizedDescription
             }
         }
+    }
+
+    // MARK: Live timing
+
+    /// The click live timing plays against, as it runs.
+    struct PracticeClick {
+        /// The input frame of its first beat, the count-in's.
+        var anchor: Double
+        var inputRate: Double
+        var latency: ClickLatency
+        var output: AudioDeviceID
+    }
+
+    /// Whether live timing would be exact, and what it takes if not.
+    enum PracticeReadiness: Equatable {
+        case ready(accuracy: Double)
+        /// Set up, but this session's clicks have not been heard. `cable` is the accuracy without them, by the
+        /// measurement with the cable.
+        case toCalibrate(cable: Double?)
+        case toSetUp
+        case blocked(String)
+    }
+
+    var practiceReadiness: PracticeReadiness {
+        guard selectedInput != nil else {
+            return .blocked(tr("No Spark connected. Connect it over USB: AmpBench hears the guitar there."))
+        }
+        guard let output = clickOutput else { return .blocked(tr("No safe output found for the click.")) }
+        let state = calibrationState
+        if case .calibrated(let result) = state { return .ready(accuracy: result.accuracy) }
+        let stamp = TimingStamp(clickOnThroughout: true,
+                                latency: ClickLatency(amp: currentAmpPart, outputKind: output.clickKind))
+        let reason = TimingReview.reasonBeforeListening(grid: BeatGrid(bpm: 120, beatsPerBar: 4, offset: 0), stamp: stamp)
+        let cable = reason == nil ? TimingReview.accuracy(of: stamp) : nil
+        if state == .notCalibrated { return .toCalibrate(cable: cable) }
+        if let cable { return .ready(accuracy: cable) }
+        if let reason, reason != .ampPartNotMeasured, reason != .accuracyNotGoodEnough { return .blocked(reason.text) }
+        return state == nil ? .blocked(CalibrationText.state(nil)) : .toSetUp
+    }
+
+    /// Starts the click with a count-in for live timing, on the open input's clock.
+    func startPracticeClick(countInBeats: Int) async throws -> PracticeClick {
+        guard let output = clickOutput else { throw LiveTimingError.noOutput }
+        try startClick(on: output, settings: metronome, countInBeats: countInBeats)
+        guard let anchor = await click.waitForAnchor() else { throw MicCalibratorError.clickDidNotStart }
+        return PracticeClick(anchor: anchor, inputRate: capture.sampleRate, latency: activeLatency, output: output.id)
+    }
+
+    /// Ends the click of live timing. Not for a recording's click, which `stopRecording` ends.
+    func stopPracticeClick() {
+        click.stop()
+        isClickRunning = false
+        activeClickSettings = nil
+    }
+
+    /// Whether the click still plays where it started, and where it belongs.
+    func practiceClickPlays(on output: AudioDeviceID) -> Bool {
+        click.isRunning && clickOutput?.id == output
+    }
+
+    /// For the self-test, which has no cable: the amp's part as if it had been measured.
+    func adoptForTesting(_ latencies: AmpLatencies) { ampLatencies = latencies }
+
+    /// The open input's clock, for a self-test that plays its own notes at known places.
+    var inputClock: InputClock? { capture.clock }
+
+    /// Makes room for live timing: a take that plays stops.
+    func prepareForPractice() {
+        pausePlayhead()
     }
 
     /// Loud enough for the microphone, also when the click was turned down for playing.

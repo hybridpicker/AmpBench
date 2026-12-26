@@ -1,0 +1,59 @@
+/// The German texts of the area Timing (Sources/SparkRecorderUI/LiveTiming*).
+extension German {
+    static let liveTiming: [String: String] = [
+        "%+.1f ms": "%+.1f ms",
+        "%+d ms": "%+d ms",
+        "0 ms": "0 ms",
+        "All %d notes": "Alle %d Töne",
+        "Calibrate and start": "Kalibrieren und starten",
+        "Calibration": "Kalibrierung",
+        "Count-in: play from the next “1” on.": "Einzähler: Spiel ab der nächsten „1“.",
+        "Distances, clicks and strums: once per amp and speakers":
+            "Abstände, Klicks und Anschläge: einmal pro Amp und Boxen",
+        "Every note shows a moment after you played it: a single note by its start, a chord by the middle of its strum. Nothing is recorded; R records a take as everywhere.":
+            "Jeder Ton erscheint kurz nach dem Anschlag: ein Einzelton mit seinem Beginn, ein Akkord mit der Mitte des Anschlags. Aufgenommen wird nichts; R nimmt wie überall einen Take auf.",
+        "Finding your swing: so far the beats count.": "Dein Swing wird noch gesucht: Bis dahin zählen die Schläge.",
+        "First eight clicks for the microphone, then a bar of count-in.":
+            "Erst acht Klicks für das Mikrofon, dann ein Takt Einzähler.",
+        "Last %d notes": "Letzte %d Töne",
+        "Last note": "Letzter Ton",
+        "Left is ahead of the click, right is behind it.": "Links ist vor dem Klick, rechts ist dahinter.",
+        "Live timing": "Live-Timing",
+        "Many notes lie between the grid points. Is “%@” what you play?":
+            "Viele Töne liegen zwischen den Rasterpunkten. Spielst du wirklich „%@“?",
+        "No Spark connected. Connect it over USB: AmpBench hears the guitar there.":
+            "Kein Spark verbunden. Verbinde ihn über USB: Dort hört AmpBench die Gitarre.",
+        "No note heard yet. Is the guitar's volume up?": "Noch kein Ton zu hören. Ist die Gitarre aufgedreht?",
+        "No safe output found for the click.": "Kein sicherer Ausgang für den Klick gefunden.",
+        "Only on 2 and 4": "Nur auf 2 und 4",
+        "Opening the amp and the click …": "Amp und Klick werden geöffnet …",
+        "Placement": "Lage",
+        "Placement is where you sit against the click, spread how evenly you play. A small spread is good timing, also behind the click.":
+            "Die Lage zeigt, wo du gegen den Klick sitzt, die Streuung, wie gleichmäßig du spielst. Eine kleine Streuung ist gutes Timing, auch hinter dem Klick.",
+        "Play on, or stop for the result.": "Spiel weiter oder stopp für das Ergebnis.",
+        "Quarters, eighths, swing eighths, triplets or sixteenths: the notes are matched to these":
+            "Viertel, Achtel, Swing-Achtel, Triolen oder Sechzehntel: Diesen werden die Töne zugeordnet",
+        "Ready. %@.": "Bereit. %@.",
+        "Set up …": "Einrichten …",
+        "Spread": "Streuung",
+        "Start live timing": "Live-Timing starten",
+        "Start or stop the click and the listening (Space)": "Klick und Zuhören starten oder stoppen (Leertaste)",
+        "Start without calibrating": "Ohne Kalibrierung starten",
+        "Start without calibrating, by the measurement with the cable (±%.1f ms). The way from the speakers to you is not counted then.":
+            "Ohne Kalibrierung starten, nach der Messung mit dem Kabel (±%.1f ms). Der Weg von den Boxen zu dir zählt dann nicht mit.",
+        "Stop live timing": "Live-Timing stoppen",
+        "Swing": "Swing",
+        "The click has to be set up once for this amp and these speakers.":
+            "Der Klick muss einmal für diesen Amp und diese Boxen eingerichtet werden.",
+        "The connection to the amp or the click's output changed, so live timing stopped. Start it again.":
+            "Die Verbindung zum Amp oder der Klickausgang hat sich geändert, darum hat das Live-Timing gestoppt. Starte es neu.",
+        "The last notes": "Die letzten Töne",
+        "Timing area": "Bereich Timing",
+        "What you play": "Was du spielst",
+        "Without": "Ohne",
+        "ahead": "davor",
+        "behind": "dahinter",
+        "none yet": "noch keiner",
+        "on the click": "auf dem Klick",
+    ]
+}

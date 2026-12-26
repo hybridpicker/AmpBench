@@ -26,7 +26,7 @@ seconds, only when you start it; nothing of that is recorded.
 
 - The **deck** stays on top: the record key with the display, the level, the Spark module (USB input, output, retro,
   and the lamp "BT" for the amp's Bluetooth) and the click.
-- Below it the toolbar's tabs, or `⇧⌘1` to `⇧⌘4`, choose the **area**: **Record** (waveform, transport,
+- Below it the toolbar's tabs, or `⇧⌘1` to `⇧⌘5`, choose the **area**: **Record** (waveform, transport,
   library, pieces, statistics), **Presets** (the amp's slots, the presets on the Mac and the editor) or
   **Tuner** or **Metronome**.
 - A running recording continues when the window closes. The Dock icon then shows REC and brings the window back.
@@ -50,8 +50,8 @@ field, and only `⌫` removes anything, only to the Trash, undoably. `⌘/` show
 | Key | Where | Action |
 |---|---|---|
 | `R` | all | Start or stop recording, also "Again" |
-| `Space` | all | Play or pause. During a recording it stops it and plays the new take right away, during the count-in it cancels. In the area Metronome it starts and stops the metronome |
-| `⇧⌘1` / `⇧⌘2` / `⇧⌘3` / `⇧⌘4` | all | Area Record / Presets / Tuner / Metronome |
+| `Space` | all | Play or pause. During a recording it stops it and plays the new take right away, during the count-in it cancels. In the areas Metronome and Timing it starts and stops the metronome or live timing |
+| `⇧⌘1` / `⇧⌘2` / `⇧⌘3` / `⇧⌘4` / `⇧⌘5` | all | Area Record / Presets / Tuner / Metronome / Timing |
 | `⌃⌘M` | all | Start or stop the metronome |
 | `⌘Z` / `⇧⌘Z` | all | Undo / redo, in the area in front |
 | `⌘S` | all | Save the preset in the editor on the Mac |
@@ -273,6 +273,30 @@ measurement with the cable leaves them out (see below), so the two differ by the
 
 The microphone is open only while the calibration runs. What it hears stays in memory, is never written to disk and is
 gone when the calibration ends. Only the results are kept: a few numbers.
+
+#### Live timing
+
+The area Timing (`⇧⌘5`) is for practising: a click, your guitar, and after every note where it lay. Everything it needs
+is on one page.
+
+1. Choose the tempo and what you play: quarters, eighths, swing eighths, triplets or sixteenths. "Only on 2 and 4"
+   thins the click out.
+2. `Space`, or the key "Start". If the calibration of this session is missing, the key says "Calibrate and start": eight
+   clicks for the microphone, then it goes on by itself. "Without" starts on the measurement with the cable instead, if
+   there is one. Without any of them the key opens the set-up first (see above).
+3. One bar of count-in, then play. About 0.2 s after each note the needle shows where it was: left is ahead of the click,
+   right is behind it, and the green field reaches 10 ms to either side. The fading strokes are the notes before it, the
+   triangle is their mean. Beside it stand placement and spread of the last 16 notes, below it the last 32 notes in turn.
+4. `Space` again stops and closes the input. The display then shows all notes of the run, by the same rules as the timing
+   review of a take, with the same reasons when there is no number.
+
+Placement is shown, never judged: play behind the click on purpose and watch the spread instead. Another tempo, meter or
+"Only on 2 and 4" while playing begins again with a count-in; another grid changes the display at once. If many notes lie
+between the grid points, a line asks whether the grid is the one you play.
+
+Nothing is recorded. The sound stays in memory for the review, the last five minutes at most, and goes with the next run
+or when AmpBench ends. `R` records a take as everywhere and ends live timing, as do playing a take, another area and
+closing the window.
 
 #### Timing review
 

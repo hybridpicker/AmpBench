@@ -70,7 +70,7 @@ final class MetronomeModel: ObservableObject {
         }
         if isRunning, tempo.isBusy {
             stop()
-            problem = tr("The metronome stopped: a recording or a take with its click took over the tempo.")
+            problem = tr("The metronome stopped: a recording, a take or live timing took over with its own click.")
         }
         if chosenPieceID == nil { chosenPieceID = tempo.currentPieceID }
         #if os(macOS)
@@ -88,7 +88,7 @@ final class MetronomeModel: ObservableObject {
     func start() {
         guard !isRunning else { return }
         guard !tempo.isBusy else {
-            problem = tr("A recording or a take is playing with its click. The metronome starts once it is over.")
+            problem = tr("A recording, a take or live timing is running with its own click. The metronome starts once it is over.")
             return
         }
         do {

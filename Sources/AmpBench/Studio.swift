@@ -18,6 +18,7 @@ enum StudioArea: String, CaseIterable, Identifiable {
     case presets
     case tuner
     case metronome
+    case timing
 
     var id: String { rawValue }
 
@@ -27,6 +28,7 @@ enum StudioArea: String, CaseIterable, Identifiable {
         case .presets: tr("Presets")
         case .tuner: tr("Tuner")
         case .metronome: tr("Metronome")
+        case .timing: tr("Timing")
         }
     }
 
@@ -51,6 +53,8 @@ final class Studio: ObservableObject {
     @Published var area = StudioArea.recording {
         didSet {
             guard area != oldValue else { return }
+            // Live timing listens only while one looks at it.
+            if area != .timing { recorder.stopTiming() }
             updateTuner()
             // SwiftUI rebuilds a menu only when it opens, but a key goes to whatever the menus hold right now.
             // Without this, ⌘N could still open a preset just after switching to Record.
@@ -70,10 +74,15 @@ final class Studio: ObservableObject {
         tuner = TunerHost(input: recorder.sharedInput, defaults: tunerDefaults ?? .standard)
         tuner.offerAmpTuner(presets)
         metronome = MetronomeHost(tempo: RecorderMetronomeTempo(recorder: recorder))
-        // Space starts and stops the metronome in its area, instead of playing a take.
+        // Space starts and stops the metronome and live timing in their areas, instead of playing a take. A running
+        // recording goes first.
         recorder.routeAreaKeys { [weak self] key in
-            guard let self, area == .metronome, key == " " else { return false }
-            metronome.toggle()
+            guard let self, key == " " else { return false }
+            switch area {
+            case .metronome: metronome.toggle()
+            case .timing where !recorder.isRecording: recorder.toggleTiming()
+            default: return false
+            }
             return true
         }
         // The recorder's single keys act only in its area. R and Space record and play from everywhere.
@@ -102,11 +111,21 @@ final class Studio: ObservableObject {
                 area = .tuner
                 updateTuner()
             }),
+            ("timing-live", { [weak self] in self?.showTimingDemo(.eighths(isRunning: true)) }),
+            ("timing-result", { [weak self] in self?.showTimingDemo(.eighths(isRunning: false)) }),
         ], done: { [weak self] in
+            self?.recorder.showTimingDemo(nil)
             self?.isShowingTunerDemo = false
             self?.tuner.endDemo()
             self?.area = .recording
         })
+    }
+
+    private func showTimingDemo(_ demo: TimingDemo) {
+        isShowingTunerDemo = false
+        tuner.endDemo()
+        area = .timing
+        recorder.showTimingDemo(demo)
     }
 
     private func showTunerDemo(frequency: Double, strobe: Bool) {
@@ -152,6 +171,7 @@ final class Studio: ObservableObject {
     }
 
     private func updateTuner(closing: Bool = false) {
+        if closing { recorder.stopTiming() }
         let visible = !closing && window?.isVisible == true && window?.isMiniaturized == false
             && window?.occlusionState.contains(.visible) == true
         // The pictures' synthetic string opens no input, so it may play while the screen is locked, as tests run.

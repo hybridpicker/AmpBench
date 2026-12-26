@@ -122,6 +122,50 @@ enum NoteDetector {
         return Hearing(notes: notes(from: placer.attacks, steps: steps), frames: frames, fresh: steps.fresh)
     }
 
+    // MARK: While it is played
+
+    /// Finds the same notes while they are played. Every moment is worked out once; a note comes `settleSeconds` after
+    /// its start, when all that decides on it has been heard. Whether it is quiet against the others is left to
+    /// `marked`, since the others are not all known yet.
+    struct Follower {
+        /// The attacks that could belong to a note, what sounds after the last of them and the steps to get there.
+        static let settleSeconds = 0.14
+        /// How often the floor follows, and the most steps it is found from, spread evenly over all that was heard.
+        private static let floorEvery = 0.25, floorSteps = 10_000
+
+        private var steps: Steps
+        private var scanner = Scanner()
+        private var placer: Placer
+        private var floor = Double.infinity
+        private var floorAt = 0
+        private var waiting: [Attack] = []
+
+        init(sampleRate: Double) {
+            steps = Steps(sampleRate: sampleRate)
+            placer = Placer(begins: [], frames: .max, sampleRate: sampleRate, lag: 0.25)
+        }
+
+        mutating func add(_ samples: UnsafeBufferPointer<Float>) -> [Note] {
+            steps.add(samples)
+            let count = steps.fresh.count
+            if count > steps.first + 1, floorAt == 0 || count >= floorAt + Int(Self.floorEvery * 1000) {
+                let every = (count - steps.first) / Self.floorSteps + 1
+                floor = NoteDetector.floor(of: stride(from: steps.first, to: count - 1, by: every).map { steps.fresh[$0] })
+                floorAt = count
+            }
+            placer.expect(scanner.advance(over: steps.fresh, first: steps.first, floor: floor))
+            placer.add(samples)
+            waiting += placer.takeAttacks()
+            var notes: [Note] = []
+            while let first = waiting.first, first.time + Self.settleSeconds <= Double(steps.fresh.count) / 1000 {
+                let own = waiting.prefix { $0.time - first.time <= noteSeconds }
+                if let note = note(from: Array(own), steps: steps) { notes.append(note) }
+                waiting.removeFirst(own.count)
+            }
+            return notes
+        }
+    }
+
     // MARK: Steps
 
     /// How loud the sound is and how much of it is new, as mean squares in steps of a millisecond.
@@ -189,36 +233,52 @@ enum NoteDetector {
     /// The steps attacks begin in: four steps on average three times as strong as the thirty before them. The floor
     /// follows the recording, so soft playing is heard.
     private static func attacks(in steps: Steps) -> [Int] {
-        let fresh = steps.fresh
-        let count = fresh.count - 1
-        guard count > steps.first + beforeSteps + attackSteps + 1 else { return [] }
-        let floor = max(Double(fresh[steps.first..<count].sorted()[(count - steps.first) / 20]) * 4, 1e-13)
-        var begins: [Int] = []
-        fresh.withUnsafeBufferPointer { fresh in
-            var step = steps.first + beforeSteps + 1
-            var before = 0.0, now = 0.0
-            func sums() {
-                before = (step - beforeSteps - 1..<step - 1).reduce(0) { $0 + Double(fresh[$1]) }
-                now = (step..<step + attackSteps).reduce(0) { $0 + Double(fresh[$1]) }
-            }
-            sums()
-            while step < count - attackSteps - 1 {
-                // The step just before belongs to the attack when it starts late in it, so it is not in `before`.
-                if now / Double(attackSteps) >= attackRatio * max(before / Double(beforeSteps), floor) {
-                    var top: Float = 0
-                    for index in step..<step + attackSteps { top = max(top, fresh[index]) }
-                    let begin = (step..<step + attackSteps).first { fresh[$0] >= top * 0.15 } ?? step
-                    begins.append(begin)
-                    step = begin + 6
-                    if step < count - attackSteps - 1 { sums() }
-                } else {
-                    before += Double(fresh[step - 1]) - Double(fresh[step - beforeSteps - 1])
-                    now += Double(fresh[step + attackSteps]) - Double(fresh[step])
-                    step += 1
+        var scanner = Scanner()
+        return scanner.advance(over: steps.fresh, first: steps.first, floor: floor(of: steps.fresh.dropFirst(steps.first).dropLast()))
+    }
+
+    /// What is new is taken for noise up to here: four times the level its quietest twentieth stays below.
+    private static func floor(of fresh: some Collection<Float>) -> Double {
+        guard !fresh.isEmpty else { return .infinity }
+        return max(Double(fresh.sorted()[fresh.count / 20]) * 4, 1e-13)
+    }
+
+    /// Looks through the steps for attacks, going on where it stopped when more steps have come.
+    private struct Scanner {
+        private var step: Int?
+
+        mutating func advance(over steps: [Float], first: Int, floor: Double) -> [Int] {
+            let count = steps.count - 1
+            guard count > first + beforeSteps + attackSteps + 1 else { return [] }
+            var step = self.step ?? first + beforeSteps + 1
+            guard step < count - attackSteps - 1 else { return [] }
+            var begins: [Int] = []
+            steps.withUnsafeBufferPointer { fresh in
+                var before = 0.0, now = 0.0
+                func sums() {
+                    before = (step - beforeSteps - 1..<step - 1).reduce(0) { $0 + Double(fresh[$1]) }
+                    now = (step..<step + attackSteps).reduce(0) { $0 + Double(fresh[$1]) }
+                }
+                sums()
+                while step < count - attackSteps - 1 {
+                    // The step just before belongs to the attack when it starts late in it, so it is not in `before`.
+                    if now / Double(attackSteps) >= attackRatio * max(before / Double(beforeSteps), floor) {
+                        var top: Float = 0
+                        for index in step..<step + attackSteps { top = max(top, fresh[index]) }
+                        let begin = (step..<step + attackSteps).first { fresh[$0] >= top * 0.15 } ?? step
+                        begins.append(begin)
+                        step = begin + 6
+                        if step < count - attackSteps - 1 { sums() }
+                    } else {
+                        before += Double(fresh[step - 1]) - Double(fresh[step - beforeSteps - 1])
+                        now += Double(fresh[step + attackSteps]) - Double(fresh[step])
+                        step += 1
+                    }
                 }
             }
+            self.step = step
+            return begins
         }
-        return begins
     }
 
     struct Attack: Equatable {
@@ -235,9 +295,11 @@ enum NoteDetector {
 
     /// Places each attack in the samples around it, keeping only those of the block read and the next attack's.
     private struct Placer {
-        let begins: [Int]
+        private var begins: [Int]
         let frames: Int
         let sampleRate: Double
+        /// Frames kept although no attack asks for them yet, for a listener that finds attacks later than it hears them.
+        let lag: Int
         private(set) var attacks: [Attack] = []
         private var next = 0
         private var buffer: [Float] = []
@@ -247,10 +309,23 @@ enum NoteDetector {
         private static let lead = 0.090
         private static let tail = 0.060
 
-        init(begins: [Int], frames: Int, sampleRate: Double) {
+        init(begins: [Int], frames: Int, sampleRate: Double, lag: Double = 0) {
             self.begins = begins
             self.frames = frames
             self.sampleRate = sampleRate
+            self.lag = Int(lag * sampleRate)
+        }
+
+        mutating func expect(_ more: [Int]) { begins += more }
+
+        /// Hands over the attacks placed since the last time.
+        mutating func takeAttacks() -> [Attack] {
+            defer {
+                attacks = []
+                begins.removeFirst(next)
+                next = 0
+            }
+            return attacks
         }
 
         private func start(of begin: Int) -> Int { max(Int((Double(begin) / 1000 - Self.lead) * sampleRate), 0) }
@@ -270,7 +345,7 @@ enum NoteDetector {
                 }
                 next += 1
             }
-            let keep = next < begins.count ? start(of: begins[next]) : position
+            let keep = min(next < begins.count ? start(of: begins[next]) : position, position - lag)
             let dropped = min(max(keep - bufferStart, 0), buffer.count)
             buffer.removeFirst(dropped)
             bufferStart += dropped
@@ -351,7 +426,11 @@ enum NoteDetector {
                 groups.append([attack])
             }
         }
-        let notes = groups.compactMap { note(from: $0, steps: steps) }
+        return marked(groups.compactMap { note(from: $0, steps: steps) })
+    }
+
+    /// Notes with those marked unsure that are much quieter than the others.
+    static func marked(_ notes: [Note]) -> [Note] {
         let levels = notes.filter(\.isLouder).map(\.level).sorted()
         guard !levels.isEmpty else { return notes }
         let typical = levels[levels.count / 2]

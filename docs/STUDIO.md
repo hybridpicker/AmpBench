@@ -45,6 +45,7 @@ labels.
 | – | Linux, timing review stage 1: the click while recording (on/off N, tempo, time signature, tap, count-in, click output), the bars of a take and its timing stamp, bars over the waveform, the click during playback; `native/ampbench-rt.c` records and clicks on the input's clock | cfb00fd | 391 of 392 Linux tests green on the Mac (the tuner timing test fails there with or without this change); a take through a PipeWire loop in a container (Arch, PipeWire 1.6) with every click on its beat to 1.5 frames at 97, 120 and 140 BPM; installed on the laptop 2026-11-25 (6897750) with the helper built there; not yet with the amp |
 | – | Linux, timing review stages 2–4: the click latency measured per amp (`latency_probe.py`) or set by hand, the review (`timing_review.py`, rule for rule the Mac's, with its tests ported), the timing line with the grid per piece and the timing band (`timing_band.py`, `ui/timing_view.py`) | 9658f61 | 425 of 426 Linux tests green on the Mac (the tuner timing test as before); through the PipeWire loop in the container: measure, record and review gave placement 0.001 ms, spread 0.006 ms at quantum 256 and 1024; found on the way: a new click's output latency was not reported again, which would have moved the bars by the output's latency; installed on the laptop 2026-11-25 (6897750): 424 Linux tests green there, a `pw-loopback` on its PipeWire put 12 of 12 clicks on their beats (1 frame), its headphone output reports 5.3 ms; not yet with the amp |
 | – | Click calibration through the speakers and the Mac's microphone (`MicCalibration`, `MicCalibrator`), notes found over ringing strings with chords counted by the middle of the strum (`NoteDetector`), swing eighths, click on 2 and 4 | fbb4be8 … ebc34de | Swift tests green, the calibration's clicks heard through the BlackHole loop, self-test `timing` with pictures in both appearances, the iPad app builds; the owner's three recordings of the prototype through the finished review (see "Timing review"); not yet with a real microphone, speakers and amp in AmpBench itself; the Linux app has none of it yet |
+| – | Live timing on the Mac: the area Timing (⇧⌘5) with tempo, grid, click on 2 and 4 and calibration in one place, each note shown right after it was played, the full review after the stop; notes found while they sound (`LiveTiming`, `NoteDetector.Follower`) | 2026-12-26 | 823 Swift tests and the self-test `live` green (notes on BlackHole within 1 ms of where they were played); on the amp the owner's trial is open; Linux and iPad not yet |
 | Phase 2 | Several devices: profiles, device choice, NEO's peculiarities, listening to the REACTOR, probe `listen`, Linux | 1e59cb0 … f59743a | finding and reading the NEO, switching MINI ↔ NEO confirmed by the owner (2026-11-09); the rest see "Open" |
 
 AmpBench has been installed in /Applications and in the Dock since 2026-11-07. At its first start it created
@@ -81,7 +82,7 @@ AmpBench  (app: one window, areas, the connections between them; Info.plist with
   `RecorderSession` (formerly Spark Recorder's AppDelegate) takes over the app's window: the Dock's REC, "the
   recording continues when the window is closed", restoring after a crash and the UI self-test refer to it.
 - **One window.** The deck fixed on top (122 pt), below it the area, chosen with `SegmentTabs` in the toolbar or
-  ⇧⌘1 to ⇧⌘4 (menu View). Smallest content 1120 × 720. Areas are rebuilt when switching, their state lives in
+  ⇧⌘1 to ⇧⌘5 (menu View). Smallest content 1120 × 720. Areas are rebuilt when switching, their state lives in
   the models (also which pieces are expanded). The recorder's sheets hang on the whole window, its messages appear in
   the area Presets on top, above the content.
 - **Menus follow the area.** `AppCommands` and `PresetCommands` have `isActive`. When their area is not in front,
@@ -425,8 +426,8 @@ SparkCore; worst onset error on clean synthetic plucks 0.03 ms, the BlackHole lo
 band on the Mac (`TimingBand` in SparkCore says what it shows, self-test scenario `timing`) with its bars steady
 or unsteady, its review accuracy, faint unsure onsets and every reason for no review, and the choice of the grid
 (`LibraryStore.keepTimingGrid` keeps it with the piece, or with a take without one). All of it is on main and
-installed on the Mac since 2026-11-24; the acceptance on the amp is open (see "Open and next"). Live timing and
-the iPad are still spec. Linux (the owner's wish, 2026-11-25) came in stages, all built on 2026-11-25: (1) the click while
+installed on the Mac since 2026-11-24; the acceptance on the amp is open (see "Open and next"). Live timing came on
+2026-12-26 (below); the iPad is still spec. Linux (the owner's wish, 2026-11-25) came in stages, all built on 2026-11-25: (1) the click while
 recording, the bars and the timing stamp of a take; (2) the click latency per amp, measured; (3) the review; (4) the
 timing band. Not on Linux: "Loop bars" and "Record bars again" (Linux has no bar tools yet), so a click on a bar of
 the band sends the playhead there.
@@ -450,7 +451,7 @@ player's onsets as strokes behind or before them, each with its offset in millis
 placement (where the player sits), spread (how steady, the main number) and review accuracy; per bar a color shows
 the steady and unsteady bars. Laid back is shown as placement, never as an error. Where a review would not be
 exact, there is none, and one line says why. The loop probe proves the precision before the owner relies on it.
-Live timing while playing comes next, then Linux and the iPad.
+Live timing while playing came after it (see "Live timing" below), then Linux; the iPad is open.
 
 ### User Stories
 
@@ -730,7 +731,7 @@ Live timing while playing comes next, then Linux and the iPad.
 
 ### Out of Scope
 
-- Live timing while playing (early or late after each note): the next step, on the same onset detection.
+- Live timing while playing: built later on the same onset detection, see "Live timing" below.
 - Linux and the iPad until the Mac is accepted.
 - Reviews of takes recorded before the timing stamp, and of takes without the click on throughout.
 - Takes with the click on a Bluetooth output.
@@ -765,6 +766,32 @@ Live timing while playing comes next, then Linux and the iPad.
 - Settled with the owner on 2026-11-24: the line between a steady and an unsteady bar (under "Bars"), at least 8
   counted onsets, no hint for a reverb tail yet, the band turning in pairs of bars, the German words "ruhig" and
   "unruhig". Still open: the acceptance on the amp (loop probe, check take, real playing).
+
+### Live timing
+
+The owner's wish (2026-12-26): one place with everything set for practising, the click on, and feedback on the timing
+while playing. Built on the Mac as the area Timing (⇧⌘5).
+
+- **The same numbers as a take's review.** `LiveTiming` (SparkCore, no devices) takes the input piece by piece.
+  `NoteDetector.Follower` finds the notes with the detector's own steps, each moment worked out once, and hands a note over
+  0.14 s after its start, when all that decides on it has been heard; grid points, catch windows and swing are
+  `TimingReview`'s. The one difference: the noise floor comes from what was heard so far instead of the whole take. On
+  the owner's three kept test runs 307 of 316 notes are the very same. After the stop the sound of the run (at most its last five
+  minutes, in memory) gets the full review, so the final numbers are exactly those of a take.
+- **Where the bars lie.** `LiveTimingModel` reads the recorder's input through an `AudioTap`, as the tuner does. The tap
+  now remembers the input frame it came in on (`spark_tap_place`), so an input that is open already works too. The click
+  is the recorder's own, on the input's clock, with one bar of count-in; the bars are corrected by the same click latency,
+  calibrated or measured.
+- **No number rather than a wrong number.** It starts only with a known latency good to ±2 ms. The main key does what is
+  missing: it calibrates first, or opens the set-up.
+- **Listening.** Only between Start and Stop. Another area, a recording, a take that plays, a closed window or a changed
+  device ends it; another tempo, meter or "only on 2 and 4" begins anew with a count-in.
+- **Placement is not judged.** The needle has no red. The green field of ±10 ms only names what is "on the click".
+- **The calibration's second try.** Eight clicks that were not heard are played once more, louder. On 2026-12-26 the
+  microphone once heard 0 of 8 although they sounded; the cause is not known. One loud sample just before the first
+  click would be enough, since a click has to stand four times above it.
+- Checked: `LiveTimingTests`; the self-test `live` (notes played by the test within 1 ms of where they were, review and
+  live numbers agree). Open: the owner's trial on the amp; Linux and the iPad do not have it.
 
 ## Ordering presets: hashtags
 
@@ -818,12 +845,13 @@ Space on a focused key with full keyboard access presses the key, except during 
 
 | Where | Shortcuts |
 |---|---|
-| everywhere | R, Space (in Metronome: start/stop), ⇧⌘1–⇧⌘4, ⌃⌘M (metronome), ⌘/, ⌘Z/⇧⌘Z (in the area in front), ⌘S (preset in the editor), ⌘1–⌘8 (connected, as many slots as the device has) |
+| everywhere | R, Space (in Metronome and Timing: start/stop), ⇧⌘1–⇧⌘5, ⌃⌘M (metronome), ⌘/, ⌘Z/⇧⌘Z (in the area in front), ⌘S (preset in the editor), ⌘1–⌘8 (connected, as many slots as the device has) |
 | Record | L M K F B N T G, ⌘G, 1–5, - + 0, ← → (with ⇧), ⌫ ⌦ ⌘⌫, ⌘E, ⇧⌘R, ⌘F, Esc |
 | Presets | ⌘N, ⇧⌘N, ⌘D, ⇧⌘S, ⌥⌘1–⌥⌘8, ⌘B, ⇧⌘L, ⌘R, ⌃1–⌃7, ⌃0, arrows on a knob, ⌘E, ⌘⌫, ⇧⌘R, ⌘L, ⌘F |
 | Presets, library open | Esc, ↩, ⌘↩, ⌘K, ⇧⌘F, ⌘T, ⌘G, ⌘A; ⌘E and ⌘⌫ act on the selected sounds |
 | Tuner | ⌘T (needle/strobe), ⌘↑/⌘↓ (concert pitch ±0.1 Hz), ⌘0 (440 Hz), ⌃1–⌃6 (tuning); no single keys |
 | Metronome | ⌘T (tap), ⌘↑/⌘↓ (±1 BPM), ⇧⌘↑/⇧⌘↓ (±10 BPM); no single keys of its own, Space starts and stops |
+| Timing | ⌘T (tap), ⌘↑/⌘↓ (±1 BPM); no single keys of its own, Space starts and stops |
 
 Decided: ⌘E, ⌘⌫, ⇧⌘R act on the take or the preset depending on the area. ⌘S saves the preset in the editor
 everywhere (the recorder saves by itself). ⌘1–⌘4 everywhere, but only with a connection. R everywhere, even though it

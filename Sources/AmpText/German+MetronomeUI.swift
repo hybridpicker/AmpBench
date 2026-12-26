@@ -5,8 +5,8 @@ extension German {
         "1 BPM slower": "1 BPM langsamer",
         "10 BPM faster": "10 BPM schneller",
         "10 BPM slower": "10 BPM langsamer",
-        "A recording or a take is playing with its click. The metronome starts once it is over.":
-            "Eine Aufnahme oder ein Take läuft mit seinem Klick. Das Metronom startet, wenn das vorbei ist.",
+        "A recording, a take or live timing is running with its own click. The metronome starts once it is over.":
+            "Eine Aufnahme, ein Take oder das Live-Timing läuft mit eigenem Klick. Das Metronom startet, wenn das vorbei ist.",
         "BPM target": "BPM Ziel",
         "Bar": "Takt",
         "Beat %d": "Schlag %d",
@@ -30,8 +30,8 @@ extension German {
         "No audio output could be opened for the metronome.":
             "Für das Metronom ließ sich keine Audioausgabe öffnen.",
         "Opening the metronome": "Metronom öffnen",
-        "Play or pause; while recording, stop and listen; in the Metronome area start or stop it":
-            "Abspielen oder anhalten; während der Aufnahme stoppen und anhören; im Bereich Metronom starten oder stoppen",
+        "Play or pause; while recording, stop and listen; in the areas Metronome and Timing start or stop":
+            "Abspielen oder anhalten; während der Aufnahme stoppen und anhören; in den Bereichen Metronom und Timing starten oder stoppen",
         "Plays on %@, the output chosen in the deck.": "Spielt auf %@, der im Deck gewählten Ausgabe.",
         "Plays on the iPad’s current output; other apps keep playing.":
             "Spielt auf der aktuellen Ausgabe des iPads; andere Apps spielen weiter.",
@@ -56,8 +56,8 @@ extension German {
         "Target": "Ziel",
         "Target %d beats per minute": "Ziel %d Schläge pro Minute",
         "Tempo trainer": "Tempo-Trainer",
-        "The metronome stopped: a recording or a take with its click took over the tempo.":
-            "Das Metronom hat gestoppt: Eine Aufnahme oder ein Take mit Klick hat das Tempo übernommen.",
+        "The metronome stopped: a recording, a take or live timing took over with its own click.":
+            "Das Metronom hat gestoppt: Eine Aufnahme, ein Take oder das Live-Timing läuft jetzt mit eigenem Klick.",
         "Trainer": "Trainer",
         "Trainer: %1$@%2$d BPM every %3$d bars, up to %4$d": "Trainer: %1$@%2$d BPM alle %3$d Takte, bis %4$d",
         "Wood": "Holz",

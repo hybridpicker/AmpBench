@@ -201,7 +201,10 @@ void spark_capture_process(SparkCapture *capture, const float *interleaved, uint
     // Sequentially consistent, so the detaching thread cannot miss a callback that is about to use the file.
     atomic_store(&capture->busy, true);
     SparkTap *tap = atomic_load(&capture->tap);
-    if (tap) spark_tap_write(tap, interleaved, frames, channels);
+    if (tap) {
+        spark_tap_place(tap, block_frame);
+        spark_tap_write(tap, interleaved, frames, channels);
+    }
     ExtAudioFileRef file = atomic_load(&capture->file);
     if (file) {
         uint32_t offset = 0;

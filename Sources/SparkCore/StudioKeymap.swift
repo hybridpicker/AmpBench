@@ -13,6 +13,8 @@ public enum KeyScope: String, CaseIterable, Sendable {
     case tuner
     /// Only while the area "Metronome" shows.
     case metronome
+    /// Only while the area "Timing" shows.
+    case timing
 
     public func overlaps(_ other: KeyScope) -> Bool {
         self == other || self == .everywhere || other == .everywhere
@@ -73,7 +75,7 @@ public struct StudioShortcut: Hashable, Sendable {
 /// Today's apps do not read this list yet. It is the plan that the Studio key handling will follow, and the tests
 /// keep it free of conflicts.
 public enum StudioKeymap {
-    public static var all: [StudioShortcut] { everywhere + recording + presets + tuner + metronome }
+    public static var all: [StudioShortcut] { everywhere + recording + presets + tuner + metronome + timing }
 
     /// Slots that get ⌘ and ⌥⌘ with their digit: as many as the device with the most slots has (REACTOR, 8), and no
     /// more than the map holds without a conflict. A device with fewer slots simply has fewer menu items. SparkControl's
@@ -82,11 +84,12 @@ public enum StudioKeymap {
 
     static var everywhere: [StudioShortcut] { [
         StudioShortcut("r", [], .everywhere, tr("Start or stop recording, also “Again”")),
-        StudioShortcut("space", [], .everywhere, tr("Play or pause; while recording, stop and listen; in the Metronome area start or stop it")),
+        StudioShortcut("space", [], .everywhere, tr("Play or pause; while recording, stop and listen; in the areas Metronome and Timing start or stop")),
         StudioShortcut("1", [.command, .shift], .everywhere, tr("Record area")),
         StudioShortcut("2", [.command, .shift], .everywhere, tr("Presets area")),
         StudioShortcut("3", [.command, .shift], .everywhere, tr("Tuner area")),
         StudioShortcut("4", [.command, .shift], .everywhere, tr("Metronome area")),
+        StudioShortcut("5", [.command, .shift], .everywhere, tr("Timing area")),
         StudioShortcut("m", [.command, .control], .everywhere, tr("Start or stop the metronome")),
         StudioShortcut("/", .command, .everywhere, tr("Keyboard shortcuts")),
         StudioShortcut("z", .command, .everywhere, tr("Undo, in the active area")),
@@ -171,6 +174,13 @@ public enum StudioKeymap {
         StudioShortcut("down", .command, .metronome, tr("1 BPM slower")),
         StudioShortcut("up", [.command, .shift], .metronome, tr("10 BPM faster")),
         StudioShortcut("down", [.command, .shift], .metronome, tr("10 BPM slower")),
+    ] }
+
+    /// No single keys of its own either; Space starts and stops live timing there.
+    static var timing: [StudioShortcut] { [
+        StudioShortcut("t", .command, .timing, tr("Tap tempo")),
+        StudioShortcut("up", .command, .timing, tr("1 BPM faster")),
+        StudioShortcut("down", .command, .timing, tr("1 BPM slower")),
     ] }
 
     static var tuner: [StudioShortcut] { [

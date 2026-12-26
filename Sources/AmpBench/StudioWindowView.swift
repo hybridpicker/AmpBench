@@ -43,6 +43,9 @@ struct StudioWindowView: View {
                 case .metronome:
                     studio.metronome.content
                         .overlay(alignment: .top) { messages(bluetooth: false, recorder: true) }
+                case .timing:
+                    studio.recorder.timing
+                        .overlay(alignment: .top) { messages(bluetooth: false, recorder: true) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

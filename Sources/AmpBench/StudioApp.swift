@@ -27,6 +27,7 @@ struct StudioCommands: Commands {
         PresetMenus(studio.presets, isActive: studio.area == .presets)
         TunerMenus(studio.tuner, isActive: studio.area == .tuner)
         MetronomeMenus(studio.metronome, isActive: studio.area == .metronome)
+        TimingMenus(studio.recorder, isActive: studio.area == .timing)
         CommandGroup(after: .appInfo) {
             Menu(tr("Language")) {
                 languageItem(tr("System"), nil)

@@ -228,6 +228,7 @@ final class UISelfTest {
         case "reconnect": await reconnectScenario()
         case "sound": await soundScenario()
         case "timing": await timingScenario()
+        case "live": await liveScenario()
         default: note("FAIL unknown scenario")
         }
         await finish()
@@ -1489,6 +1490,138 @@ final class UISelfTest {
         await wait(1)
         model.stopRecording(note: nil)
         _ = await waitUntil(timeout: 5) { !model.isRecording }
+    }
+
+    /// Live timing on test devices: notes played by the test at known places have to show there, the review at the end
+    /// has to agree, and a recording, another tempo and another area have to end or renew it.
+    private func liveScenario() async {
+        useTestDevices()
+        // The area comes from AmpBench: its picture brings it to the front, then the made-up notes go.
+        Self.extraPictures?.steps.first { $0.name == "timing-live" }?.show()
+        model.liveTiming.showDemo(nil)
+        guard let devices = model.calibrationDevices, devices.output.transport == kAudioDeviceTransportTypeVirtual,
+              let loop = AudioDevices.outputDevices().first(where: { $0.name.contains("BlackHole") }), devices.amp.name.contains("BlackHole") else {
+            check(false, "the test needs BlackHole as input and a silent click output")
+            return
+        }
+        let live = model.liveTiming
+        model.updateMetronome { $0.bpm = 100; $0.beatsPerBar = 4; $0.backbeatOnly = false }
+        live.choose(.quarters)
+        model.calibration.adoptForTesting(ClickCalibrations())
+        model.setAmpPartByHand(0)
+        check(model.practiceReadiness == .toSetUp, "without any measurement the key asks for the set-up",
+              detail: "\(model.practiceReadiness)")
+        live.toggle()
+        check(model.calibration.showSetup && !live.isActive, "and opens it")
+        model.calibration.showSetup = false
+        await wait(0.6)
+
+        var made = ClickCalibrations()
+        made.keep(.init(difference: -0.008, uncertainty: 0.0004, count: 20, date: Date()), amp: devices.amp.uid, mic: devices.mic.uid)
+        made.keep(.init(), clicks: .init(lag: 0.034, spread: 0.0003, date: Date()), mic: devices.mic.uid, output: devices.output.uid)
+        model.calibration.adoptForTesting(made)
+        if case .ready = model.practiceReadiness { check(true, "calibrated, it is ready") } else {
+            check(false, "calibrated, it is ready", detail: "\(model.practiceReadiness)")
+        }
+
+        live.toggle()
+        check(await waitUntil(timeout: 5) { live.phase == .running }, "it runs", detail: live.problem ?? "")
+        guard let click = live.click else { return }
+        check(live.countInBeats == 4 && live.reading.silence < 0, "it counts in")
+        // The test's notes: the click's sound, straight into the input, on its clock. They begin wherever the output
+        // starts; the bars then say where they lie.
+        let beat = 60.0 / 100
+        var expected = 0.0
+        let notes = ClickEngine()
+        for _ in 0..<12 {
+            do { try notes.start(device: loop.id, settings: MetronomeSettings(bpm: 100, beatsPerBar: 4, volume: 0.6), clock: model.inputClock) } catch {
+                check(false, "the test's notes start", detail: error.localizedDescription)
+                return
+            }
+            guard let anchor = await notes.waitForAnchor() else { continue }
+            let way = notes.reportedOutputLatency + Double(AudioDevices.inputLatencyFrames(of: devices.amp.id)) / click.inputRate
+            let offset = (anchor - click.anchor) / click.inputRate + way - click.latency.total
+            expected = offset - (offset / beat).rounded() * beat
+            if abs(expected) < 0.055 { break }
+            notes.stop()
+            await wait(0.13)
+        }
+        defer { notes.stop() }
+        note("NOTE the test's notes lie \(Int((expected * 1000).rounded())) ms from the click")
+        check(await waitUntil(timeout: 14) { live.reading.notes.count >= 12 }, "the notes show", detail: "\(live.reading)")
+        let worst = live.reading.notes.map { abs($0.offset - expected) }.max() ?? 9
+        check(worst < 0.001, "each where it was played", detail: "worst \(worst * 1000) ms")
+        check(!live.reading.isOffTheGrid, "on their grid")
+        await snapshot("live-running-dark")
+        live.toggle()
+        check(!live.isActive && !model.isClickRunning && !model.isTuning, "stopping closes the input and the click at once")
+        check(await waitUntil(timeout: 5) { live.outcome != nil }, "the review comes")
+        if let review = live.outcome?.review {
+            check(abs(review.placement - expected) < 0.001 && review.spread < 0.001, "and agrees",
+                  detail: "\(review.placement * 1000) ± \(review.spread * 1000) ms")
+            check(review.counted >= 12, "with every note", detail: "\(review.counted)")
+        } else {
+            check(false, "with numbers", detail: "\(String(describing: live.outcome))")
+        }
+        await snapshot("live-stopped-dark")
+        let played = live.reading.notes.count
+        live.choose(.eighths)
+        check(await waitUntil(timeout: 5) { live.outcome?.review?.resolution == .eighths }, "another grid afterwards is judged anew",
+              detail: "\(String(describing: live.outcome))")
+        let moved = live.reading.notes.map { abs($0.offset - expected) }.max() ?? 9
+        check(live.reading.notes.count == played && moved < 0.001, "with the same notes", detail: "\(live.reading.notes.count) of \(played)")
+        live.choose(.quarters)
+        notes.stop()
+
+        live.toggle()
+        check(await waitUntil(timeout: 5) { live.phase == .running }, "it runs again")
+        let first = live.click?.anchor
+        model.updateMetronome { $0.bpm = 120 }
+        check(await waitUntil(timeout: 5) { live.phase == .running && live.click?.anchor != first && live.problem == nil },
+              "another tempo begins anew")
+        model.toggleRecord()
+        check(!live.isActive, "recording ends it at once")
+        check(await waitUntil(timeout: 8) { model.isRecording }, "and records")
+        await wait(1)
+        model.stopRecording(note: nil)
+        _ = await waitUntil(timeout: 5) { !model.isRecording }
+
+        // With a measurement by cable there are two ways to start. The widest keys, in the smallest window too.
+        let latencies = AmpLatencies(parts: [devices.amp.uid: AmpPart(seconds: 0.021,
+                                                                      origin: .measured(spread: 0.0012, date: Date()))])
+        var lapsed = made
+        lapsed.endSession()
+        model.calibration.adoptForTesting(lapsed)
+        model.adoptForTesting(latencies)
+        if case .toCalibrate(let cable?) = model.practiceReadiness {
+            check(abs(cable - 0.0011) < 1e-6, "with a cable's measurement it may start without calibrating")
+        } else {
+            check(false, "with a cable's measurement it may start without calibrating", detail: "\(model.practiceReadiness)")
+        }
+        await snapshot("live-two-ways-dark")
+        if let window {
+            let frame = window.frame
+            window.setContentSize(window.contentMinSize)
+            await wait(0.6)
+            await snapshot("live-smallest-dark")
+            live.choose(.swing)
+            await snapshot("live-smallest-swing-dark")
+            live.choose(.quarters)
+            window.setFrame(frame, display: true)
+        }
+        model.adoptForTesting(AmpLatencies())
+
+        // This session's clicks are missing: the key listens to them first. Nothing arrives at the silent microphone.
+        made.endSession()
+        model.calibration.adoptForTesting(made)
+        check(model.practiceReadiness == .toCalibrate(cable: nil), "a new session calibrates first")
+        live.toggle()
+        check(await waitUntil(timeout: 5) { model.calibration.isRunning }, "the main key listens to the clicks")
+        live.toggle()
+        check(!model.calibration.isRunning && !live.isActive, "and stops it when pressed again")
+        live.toggle()
+        check(await waitUntil(timeout: 25) { !model.calibration.isRunning }, "unheard clicks end after a second try")
+        check(!live.isActive, "without a calibration it does not start")
     }
 
     /// A check through the interface VoiceOver uses. Where the app's accessibility tree cannot be read, such as from

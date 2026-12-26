@@ -4,7 +4,7 @@
 enum German {
     static let tables: [(name: String, table: [String: String])] = [
         ("Core", core), ("Design", design), ("Control", control), ("RecorderUI", recorderUI),
-        ("PresetsUI", presetsUI), ("Library", library), ("TunerUI", tunerUI), ("MetronomeUI", metronomeUI), ("App", app),
+        ("PresetsUI", presetsUI), ("Library", library), ("TunerUI", tunerUI), ("MetronomeUI", metronomeUI), ("LiveTiming", liveTiming), ("App", app),
         ("Store", store),
     ]
 

@@ -204,7 +204,7 @@ struct AppCommands: Commands {
             Button(tr("Forget measurements"), action: model.forgetLoopbackMeasurements)
             Button(tr("Measure click latency …")) { model.showLatencyInfo = true }
                 .disabled(!model.canMeasureLatency)
-            Button(tr("Calibrate the click through the microphone"), action: model.calibrate)
+            Button(tr("Calibrate the click through the microphone"), action: { model.calibrate() })
                 .disabled(!model.canCalibrate)
             Button(tr("Set up the calibration …")) {
                 model.calibration.problem = nil
