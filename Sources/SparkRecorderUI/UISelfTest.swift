@@ -146,12 +146,17 @@ final class UISelfTest {
         return nil
     }
 
-    private func startTone(seconds: Double = 300, amplitude: Float = 0.05) {
+    /// Returns once the tone plays, so the test signal is there from the start.
+    private func startTone(seconds: Double = 300, amplitude: Float = 0.05) async {
         let process = Process()
+        let output = Pipe()
+        process.standardOutput = output
         process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
         process.arguments = ["--play-tone", "BlackHole", String(seconds), "1000", String(amplitude)]
         try? process.run()
         toneProcess = process
+        let playing = await Task.detached { output.fileHandleForReading.availableData }.value
+        if playing.isEmpty { note("NOTE the test tone did not start") }
     }
 
     private func stopTone() async {
@@ -243,7 +248,7 @@ final class UISelfTest {
         if model.soundActions == nil {
             model.soundActions = SoundActions(sendToAmp: { _ in standInCalls += 1 }, openInEditor: { _ in })
         }
-        startTone(amplitude: 0.05)
+        await startTone(amplitude: 0.05)
         await press("r", keyCode: 15)
         check(await waitUntil(timeout: 8) { model.phase == .recording }, "R starts a recording")
         let journal = model.store.readJournal()
@@ -277,7 +282,7 @@ final class UISelfTest {
         await snapshot("01-empty")
 
         // Core loop: record, instantly see and hear, decide.
-        startTone(amplitude: 0.05)
+        await startTone(amplitude: 0.05)
         await wait(0.4)
         await press("r", keyCode: 15)
         check(await waitUntil(timeout: 8) { model.phase == .recording }, "R starts a recording")
@@ -1155,7 +1160,7 @@ final class UISelfTest {
     /// Records until this process gets killed from outside.
     private func crashStartScenario() async {
         useTestDevices()
-        startTone(amplitude: 0.1)
+        await startTone(amplitude: 0.1)
         await wait(0.4)
         await press("r", keyCode: 15)
         check(await waitUntil(timeout: 8) { model.phase == .recording }, "recording runs for the crash test")

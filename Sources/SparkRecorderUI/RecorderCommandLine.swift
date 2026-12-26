@@ -115,6 +115,9 @@ private func playTone(_ arguments: [String]) -> Int32 {
         print(tr("play failed: %@", error.localizedDescription))
         return 1
     }
+    // The UI self-test waits for this line. Writing a long tone at 192 kHz takes seconds on a busy Mac.
+    print("playing")
+    fflush(stdout)
     RunLoop.main.run(until: Date().addingTimeInterval(seconds + 0.2))
     return 0
 }
