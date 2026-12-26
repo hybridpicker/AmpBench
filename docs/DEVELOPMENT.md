@@ -20,7 +20,11 @@ Tuner and Metronome, the Kemper import, hashtags, AI Sound, and the click, bars 
 only the REACTOR's presets, their editing and storing, live commands, and looping or recording bars again are
 Mac-only so far. The Linux app is Python except one C file, `linux/native/ampbench-rt.c`: the recording and the click
 in one PipeWire client, the Linux form of `Sources/CSparkRT` (`clock.c`, `click.c`). Change both together, as with
-the Python ports of SparkCore and SparkControl; `fake_rt.py` speaks its protocol for the tests. Without PipeWire on
+the Python ports of SparkCore and SparkControl. Linux lacks since 2026-12-26: the click on 2 and 4 alone
+(`spark_click_set_backbeat_from_beat` in `click.c` has no counterpart in `ampbench-rt.c`, and no caller there would use
+it), `NoteDetector` with strums by their middle (`timing_review.py` still ports `OnsetDetector` and counts a chord by
+its first string), swing eighths, and the calibration through the microphone (`MicCalibration`, `MicCalibrator`).
+`fake_rt.py` speaks the protocol of `ampbench-rt` for the tests. Without PipeWire on
 the Mac, the helper is tried in a Podman container with PipeWire and a `pw-loopback` as the cable
 ([linux/README.md](../linux/README.md#code)).
 See [linux/README.md](../linux/README.md).
@@ -93,7 +97,9 @@ match the catalog in the code. After a change to `Sources/SparkControl/Catalog`,
 
 The audio engine refuses every input outside its policy. The default allows USB devices whose name holds one of the
 device profiles' USB audio names (today "Spark" and the REACTOR 50's "Reactor 50", read on the device), and tests use a policy
-that allows virtual test devices and nothing real, not even the amp. Device tests run against simulated devices
+that allows virtual test devices and nothing real, not even the amp. The click calibration listens to the Mac's
+built-in microphone with a policy of its own that may not record: `CaptureEngine` refuses to open a file on it, and a
+test library never opens the real microphone. Device tests run against simulated devices
 (`SimulatedDevice`, and `fake_amp.py` on Linux): the NEO drops its temporary sound, and the REACTOR gets nothing but
 its read requests, the slot switch, live commands by the names it takes and its own presets back, never a Spark
 preset.

@@ -21,7 +21,8 @@ manual quotes the English labels.
 
 AmpBench only records from a USB device with "Spark" in its name. Without one it records nothing: no microphone, no
 other input and no automatic fallback. Pulling the cable closes the input, and plugging it back in starts nothing by
-itself.
+itself. For the [click calibration](#calibrating-with-the-microphone) it listens to the Mac's own microphone for a few
+seconds, only when you start it; nothing of that is recorded.
 
 - The **deck** stays on top: the record key with the display, the level, the Spark module (USB input, output, retro,
   and the lamp "BT" for the amp's Bluetooth) and the click.
@@ -172,6 +173,10 @@ While playing, the click is mixed into what plays and goes to the playback outpu
 metronome's tempo from the start of a take without bars, and it never reaches a file or an export. While recording, it
 runs on its own unit on the click output. A count-in always sounds, even with the click switched off.
 
+**Only on 2 and 4.** The switch "Click only on 2 and 4" behind "⋯" in the module "Click" leaves the click out on 1 and
+3, as a drummer's snare does. The count-in still sounds on every beat; from bar 1 on only 2 and 4 click, also while
+playing. It needs an even number of beats per bar and is set before the recording, not during it.
+
 ### Bars
 
 A recording with a count-in or with the click switched on knows its bars. The window shows the current bar and beat
@@ -231,6 +236,44 @@ measurement with the click on such an output is refused, since its delay would b
 
 On the BlackHole loop test, every beat lands within one sample of the grid.
 
+#### Calibrating with the microphone
+
+With the click on speakers there is a way without a cable: AmpBench hears the click, and the strings, through the
+microphone built into the Mac. It is set up once and then takes a few seconds before a session.
+
+**Once,** for an amp, the Mac's microphone and a pair of speakers: "Set up the calibration …" behind "⋯" in the module
+"Click", or in the menu "Record". "Check input", retro recording and the tuner must be off.
+
+1. Put the Mac and the speakers where they stay while you play, and measure with a tape: the speakers to the Mac, and
+   your head to the speakers, both to within 5 cm. Sound takes 1.5 ms for half a meter, so these count.
+2. "Start": eight clicks sound on the speakers. Keep still.
+3. Then hold the guitar close to the Mac, about 20 cm from strings to keyboard, mute the strings with your left hand and
+   strum single hard strokes, with the amp turned down. The sheet counts the strums that agree. It ends by itself once
+   their mean is known to 0.4 ms, usually after 12 to 30 strums.
+
+**Before a session:** the key "Calibrate" in the module "Click". Eight clicks, a few seconds, no guitar. Its lamp then
+stays lit, and new takes rest on the calibration instead of the measurement with the cable. The strums and the
+distances are stored; the clicks are measured anew each time and count for this session only, at most twelve hours.
+The lamp goes out when the amp, the microphone or the click output changes or is unplugged, and after the Mac slept.
+
+AmpBench does not use a calibration that does not fit, and says why:
+
+- the clicks arrive more than 0.5 ms from where they did at the set-up: the Mac or the speakers stand elsewhere, so set
+  it up again;
+- all its errors together are worse than ±2 ms;
+- it disagrees with the measurement with the cable, if there is one, by more than both allow;
+- the microphone did not hear enough of the clicks. Headphones cannot be calibrated this way.
+
+A take then uses the measurement with the cable, as before. Pressing record during a calibration ends it at once and
+records.
+
+The calibration includes the ways through the air: a note played exactly on the click you *hear* shows 0 ms. The
+measurement with the cable leaves them out (see below), so the two differ by the way from the speakers to you, about
+2.3 ms at 80 cm.
+
+The microphone is open only while the calibration runs. What it hears stays in memory, is never written to disk and is
+gone when the calibration ends. Only the results are kept: a few numbers.
+
 #### Timing review
 
 Every take recorded from now on remembers whether the click was on for its whole length (switching it off for a
@@ -239,28 +282,38 @@ whether the click went to a wired, a Bluetooth or an AirPlay output. A take repa
 
 Below the bar controls, the line "Timing" shows for the take in focus where its notes lie against the click: the
 placement (the average offset, positive is later than the click) and the spread (how tightly the notes lie around
-it), in milliseconds, on the chosen grid. Each note counts from its first attack, the first string of a strum.
-It belongs to a grid point only within 35 % of the grid spacing to either side, and only the first note there
-counts, so delay echoes, later strings and notes between the grid points do not. Next to placement and spread the
-line shows the accuracy, such as "±1.1 ms": half the spread of the latency measurement plus 0.5 ms for finding the
-notes. Notes too faint or too slow in their attack to place exactly are shown but not counted.
+it), in milliseconds, on the chosen grid. A single note counts from its start, a strummed chord by the middle of the
+strum, the moment you hear as its beat: a slow strum begun a little early is on time. It belongs to a grid point only
+within 35 % of the grid spacing to either side, and only the first clear note there counts, so delay echoes and notes
+between the grid points do not. Next to placement and spread the line shows the accuracy, such as "±1.1 ms": half the
+spread of the latency measurement plus 0.5 ms for finding the notes, or the accuracy of the calibration. Notes too
+faint, too slow in their attack or too much drowned by the note before to place exactly, and touches that only damp the
+strings, are shown but not counted.
 
 Where a number could be wrong there is none, and the line says why:
 
 - recorded without the click, or the click not on for the whole take;
 - recorded before the measurement (every take from before this change);
-- click latency not measured (also when it was set by hand);
+- click latency neither measured nor calibrated (also when it was set by hand);
 - the click went to a Bluetooth or AirPlay output, whose delay is not steady;
-- accuracy not good enough (worse than ±2 ms): measure the click latency again;
-- too few clear notes: fewer than 8 counted, two bars of quarters.
+- accuracy not good enough (worse than ±2 ms): measure the click latency again, or calibrate;
+- too few clear notes: fewer than 8 counted, two bars of quarters;
+- the notes run into each other: full chords in sixteenths, or chords with a strongly driven sound, cannot be told apart
+  well enough;
+- the notes lie too far from the grid, such as eighths swung like triplets on straight eighths: choose another grid;
+- on swing eighths, too few beats with an eighth between them.
 
-The measurement leaves out the way through the air. Sitting 1.5 m from a speaker that plays the click, you hear it
+The measurement with the cable leaves out the way through the air. Sitting 1.5 m from a speaker that plays the click, you hear it
 about 4 ms late, so playing exactly on what you hear shows a placement of about +4 ms. On headphones there is no
 such gap.
 
 When the sound the take was recorded with has a delay switched on, a second line says "Delay in the sound: echoes
 may count as notes. For exact practice choose a dry sound." The review is still shown. A take without a known
 sound (recorded without the preset editor, or with a sound only listened to on REACTOR) gets no hint.
+
+When many of the notes are strums, the line adds that their middle is only known to about 3 ms: trust the placement of
+chords less than that of single notes. A strongly driven sound makes single notes look like strums, so for exact practice
+choose a clean one.
 
 A take with a review opens the timing band below the waveform. It shows two bars at a time, bars 1–2, 3–4 and so
 on, with each beat magnified to about ±60 ms, so 10 ms are already a clear gap. The click lines stand still in the
@@ -276,17 +329,27 @@ they replace. The band follows the playhead while playing, jumps to a click into
 chosen with the bar steppers. "Fold" on the "Timing" line folds it away, and it stays folded for the next takes until
 "Unfold".
 
-The popup "Grid" on the "Timing" line chooses what the notes are matched to: quarters, eighths, triplets or
-sixteenths, and the review and the band change at once. A take opens on quarters, the beats the click plays while
+The popup "Grid" on the "Timing" line chooses what the notes are matched to: quarters, eighths, swing eighths,
+triplets or sixteenths, and the review and the band change at once. A take opens on quarters, the beats the click plays while
 recording, whatever the metronome's pattern. A grid chosen for a take that belongs to a piece is kept by the piece
 and used for all its takes; a take without a piece keeps it for itself. On eighths a late eighth still counts
 late on its own point, never early on the next beat. In the band the grid points between the beats stand fainter
 than the beats, and where a cell is too narrow for "+18 ms" it says "+18".
 
+**Swing eighths.** Here the "and" has no fixed place: AmpBench finds where you put it, between two of your own beats,
+over the whole take. The second line shows it as "Swing 60 %": 50 % is straight, 67 % a triplet. It is what you
+play, never an error; the offsets of the "ands" are measured from that place, so their spread shows how evenly you swing.
+Beats and "ands" are listed apart. The measure needs at least six beats with their "and".
+
+**Click on 2 and 4.** For a take recorded that way the second line lists the beats with the click apart from those
+without, so you see whether 1 and 3 hold on their own. In the band the lines of silent beats are fainter.
+
 #### On Linux
 
 The Linux app has the same click, bars, measurement and timing review, with these differences:
 
+- No calibration with the microphone, no click on 2 and 4 alone and no swing eighths yet. A chord still counts by its first
+  string there, not by the middle of the strum.
 - The click settings sit in the deck's module "Click": on or off with `N`, tempo, time signature, Tap (`T`) and the
   count-in; behind "⋯" volume, click output, "Compensation" (the amp's part by hand) and "Measure latency with a
   cable …". There is no menu "Record → Measure click latency".

@@ -47,7 +47,8 @@ store that keeps your sounds in a place of your choice.
 
 **Record**
 - One key (`R`) starts and stops a take; `Space` plays it at once; keep it, discard it or go again.
-- Records only from a USB device with "Spark" in its name: no microphone, no other input, no automatic fallback.
+- Records only from a USB device with "Spark" in its name: no microphone, no other input, no automatic fallback. (The
+  Mac's microphone is only listened to for a few seconds when you start the click calibration, and never recorded.)
 - Click, count-in and bars, timed well under a millisecond on the app's side; loop bars or record them again.
 - Keyboard first: single keys for loop, marker, rating, tempo and compare; `⌘/` shows every shortcut.
 - Crash-safe: audio is written continuously and repaired on the next start. Originals are never rewritten; trim,

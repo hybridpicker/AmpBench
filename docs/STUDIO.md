@@ -44,6 +44,7 @@ labels.
 | – | Timing review on the Mac: click latency per amp, measured (`LatencyProbe`), a timing stamp per take, the review (placement, spread, accuracy, steady and unsteady bars) and the timing band below the waveform with a grid per piece | 8d6f90a … 7b81a7c, 6bf9706 | 773 Swift tests and the self-tests `main` and `timing` green, the BlackHole loop within half a sample; click latency measured by the owner on the MINI (2026-11-23); installed on the Mac (2026-11-24), the owner measures again and checks it on the amp (loop probe, check take, real playing); Linux and iPad not yet |
 | – | Linux, timing review stage 1: the click while recording (on/off N, tempo, time signature, tap, count-in, click output), the bars of a take and its timing stamp, bars over the waveform, the click during playback; `native/ampbench-rt.c` records and clicks on the input's clock | cfb00fd | 391 of 392 Linux tests green on the Mac (the tuner timing test fails there with or without this change); a take through a PipeWire loop in a container (Arch, PipeWire 1.6) with every click on its beat to 1.5 frames at 97, 120 and 140 BPM; installed on the laptop 2026-11-25 (6897750) with the helper built there; not yet with the amp |
 | – | Linux, timing review stages 2–4: the click latency measured per amp (`latency_probe.py`) or set by hand, the review (`timing_review.py`, rule for rule the Mac's, with its tests ported), the timing line with the grid per piece and the timing band (`timing_band.py`, `ui/timing_view.py`) | 9658f61 | 425 of 426 Linux tests green on the Mac (the tuner timing test as before); through the PipeWire loop in the container: measure, record and review gave placement 0.001 ms, spread 0.006 ms at quantum 256 and 1024; found on the way: a new click's output latency was not reported again, which would have moved the bars by the output's latency; installed on the laptop 2026-11-25 (6897750): 424 Linux tests green there, a `pw-loopback` on its PipeWire put 12 of 12 clicks on their beats (1 frame), its headphone output reports 5.3 ms; not yet with the amp |
+| – | Click calibration through the speakers and the Mac's microphone (`MicCalibration`, `MicCalibrator`), notes found over ringing strings with chords counted by the middle of the strum (`NoteDetector`), swing eighths, click on 2 and 4 | fbb4be8 … ebc34de | Swift tests green, the calibration's clicks heard through the BlackHole loop, self-test `timing` with pictures in both appearances, the iPad app builds; the owner's three recordings of the prototype through the finished review (see "Timing review"); not yet with a real microphone, speakers and amp in AmpBench itself; the Linux app has none of it yet |
 | Phase 2 | Several devices: profiles, device choice, NEO's peculiarities, listening to the REACTOR, probe `listen`, Linux | 1e59cb0 … f59743a | finding and reading the NEO, switching MINI ↔ NEO confirmed by the owner (2026-11-09); the rest see "Open" |
 
 AmpBench has been installed in /Applications and in the Dock since 2026-11-07. At its first start it created
@@ -489,12 +490,12 @@ Live timing while playing comes next, then Linux and the iPad.
     visible even in a long take.
 18. As the owner, I want the band to show the two bars around the playhead and to follow playback, a click into the
     waveform and a selection of bars, so that a stroke and the note I hear belong together.
-19. As the owner, I want the onset of a strummed chord to be its first string, so that a slower strum does not
-    count as playing later.
-20. As the owner, I want only the first onset near a grid point to count, so that delay echoes and later strings
-    of a chord do not count as notes.
-21. As the owner, I want to choose the grid: quarters, eighths, sixteenths or triplets, so that the review matches
-    what I practise.
+19. As the owner, I want a strummed chord to count by the middle of its strum and a single note by its start, so that a
+    slow strum begun a little early, which sounds on the beat, counts as on the beat. (Until 2026-12-26 a chord
+    counted by its first string.)
+20. As the owner, I want only one onset near a grid point to count, so that delay echoes do not count as notes.
+21. As the owner, I want to choose the grid: quarters, eighths, swing eighths, sixteenths or triplets, so that the
+    review matches what I practise.
 22. As the owner, I want the grid to start at quarters, the beats the click plays while recording, and a piece to
     keep the grid I chose for it, so that the usual case needs no choice.
 23. As the owner, I want an onset to belong to a grid point only within 35 % of the grid spacing, so that a late
@@ -530,6 +531,16 @@ Live timing while playing comes next, then Linux and the iPad.
     seeing the strokes.
 40. As the owner, I want the same view later on Linux and the iPad, so that the timing review is one piece on
     every device once it is precise on the Mac.
+41. As the owner, I want AmpBench to calibrate the click before a session through my speakers and the Mac's
+    microphone in a few seconds, so that I need no cable and no earbud on the pickup.
+42. As the owner, I want to be told when a calibration no longer fits, because the output, the amp, the microphone or the
+    places changed, so that no take rests on a wrong one.
+43. As the owner, I want a recording to start at once even while a calibration runs or after it failed, so that it never
+    costs me a take.
+44. As the owner, I want the click on 2 and 4 alone if I choose so, and the beats with the click listed apart from those
+    without, so that I see whether I hold the time on my own.
+45. As the owner, I want swung eighths reviewed by the swing I play, shown in percent and never as an error, so that I
+    can practise swinging evenly.
 
 ### Implementation Decisions
 
@@ -560,22 +571,78 @@ Live timing while playing comes next, then Linux and the iPad.
   placement, spread and number of counted onsets per take and per bar, the review accuracy and the hints. It knows
   nothing of devices, files or the UI, so the Linux port can follow it line by line.
 - **Reasons for no review**, checked in this order: no bars; no timing stamp (recorded before this change), checked
-  before the click since only the stamp knows whether it stayed on; the click not on throughout; the amp part not
-  measured; a Bluetooth click output; an AirPlay click output; review accuracy worse than ±2 ms; too few counted
-  onsets.
-- **Onset:** the first attack of a note or strum, found in the recorded signal as the amp sends it over USB, with
-  effects. For a strummed chord the first string counts. The detector must place a clean synthetic pluck within
-  1 ms. An onset it is unsure about (low level against the take, slow rise) is kept but not counted: more than
-  18 dB below the take's median attack, or more than 2 ms from its beginning to a quarter of its level, as a legato
-  note or a swell. Such an onset still takes its catch window, so a later one there (maybe its echo) does not count
-  instead. The click latency measurement places its clicks with the same detector, so a note played exactly on the
-  click reviews as on it. The review reads a take twice in blocks (the loudness of each channel in steps of a
-  millisecond, then the loudest channel around each attack) and never holds the whole take.
-- **Grid points:** quarter, eighth, sixteenth or triplet on the take's bars. The default is quarters, because the
+  before the click since only the stamp knows whether it stayed on; the click not on throughout; the amp part neither
+  measured nor calibrated; a Bluetooth click output; an AirPlay click output; review accuracy worse than ±2 ms; too few
+  beats with an "and" for the swing; too few counted onsets; notes that run into each other; notes that lie too far from
+  the grid.
+- **Notes that run into each other:** in full chords in sixteenths and strongly driven chords many notes hardly stand out
+  from the sound before them (their first 10 ms less than twice as loud as the new sound just before). Such a note may be
+  in a wrong place: on generated sound every note found more than 15 ms off was one of them, most 50 to 160 ms off. So it
+  is shown as unsure and never counts. When these notes, and grid points where much new sound comes but no note was
+  found, make up more than 27 % of the grid points played, there is no review. Full chords in sixteenths (34 to 43 %) and
+  strongly driven chords (45 % and more) are refused, clean chords in eighths have at most 11 %, single notes at most
+  17 %; moderately driven chords lie on both sides (8 to 36 %), and those reviewed are right; the owner's three recordings have 8, 19 and 23 %.
+- **Notes too far from the grid:** when some counted notes lie just inside a catch window's edge and others just outside
+  it on the same side, the window has cut through them and the numbers would describe only the part that fitted.
+- **Onset (2026-12-26, replaces "the first string counts"):** a single note counts by its start, a strummed chord by the
+  middle of the strum. `NoteDetector` looks for attacks in what is *new* in the sound (`FreshSound`: the residual of a
+  linear prediction, which takes away what the ringing strings go on doing), because on a real guitar a note is plucked
+  into strings that still ring and the loudness alone hardly rises. Attacks within 60 ms are one note. The middle comes
+  from the moment half of the attack's new sound (48 ms) is there. A single string needs 6 ms for that (median of 64
+  notes on the owner's guitar); up to 10 ms it counts by its start. For a longer one the strings' own fading is taken out
+  by a model of evenly spread strings (`middle(ofStrumHalf:)`); just taking 6 ms off, as the prototype did, put generated
+  chords 2 to 3 ms late. A clean generated pluck must come out within 1 ms, and a note out of silence is placed to the
+  sample.
+- **How exact the middle is (generated guitar, 2026-12-26):** single notes in quarters to sixteenths come out within
+  0.5 ms in the mean; chords in quarters and eighths within 1.4 ms in the mean (moderately driven ones 1.7, a strummed
+  eighth rhythm read on quarters 2.1), each one ±3 to 4.5 ms. Strums as slow as 40 ms come
+  3 to 4 ms early, since their end lies past the 48 ms; a longer stretch would put all others later. So when a quarter or
+  more of the counted notes are strums, the review adds the hint that a strum's middle is known to about 3 ms. The stated
+  accuracy leaves this out; it is about the click, the hint about the notes. A strongly driven single note can pass for a
+  strum and then counts late, 2 to 4 ms in the mean; such takes get the same hint.
+- **The owner's three recordings of the prototype** (eighths, 80 BPM, 8 bars, 64 notes), through the finished review:
+
+  | Playing | Counted | Placement ± spread | Prototype |
+  | --- | --- | --- | --- |
+  | Single notes | 62 | −12.3 ± 15.0 ms | −12.6 ± 15.9 (64) |
+  | Chords, alternate strokes | 51 | −8.4 ± 18.8 ms | −6.4 ± 19.3 (63) |
+  | Chords, down strokes | 60 | −52.1 ± 27.5 ms | −46.8 ± 30.2 (64) |
+
+  On single notes both agree. On chords both find the same beginnings (median difference 0.1 ms), but the middle lies
+  2.2 ms earlier here (median). That is the prototype's error: its way of finding the middle put generated chords, whose
+  middle is known, 2 to 3 ms late, this one within 1.4 ms. The rest of the 5 ms on the down strokes are four late notes
+  that no longer count, since they hardly stand out: with a spread this wide, a few notes more or less move the placement
+  by 2 to 3 ms. The steepest rise in level, about −18 and −31 ms, is no better witness: it marks the loudest string, not
+  the middle.
+- **An unsure onset** is shown but not counted: more than 18 dB below the take's median note, hardly standing out from the
+  sound before it, or swelling in slowly, as a legato note does. It does not block its catch window for a clear note after it: on the owner's recordings a hand or
+  pick often touches the string just before the note, and those touches had taken the note's place. For the same
+  reason a sound after which the string is quieter than before (a touch) does not take the window while a real note
+  follows. An echo cannot sneak in this way, since it comes after a clear note.
+- **Two detectors, one moment.** The click latency measurement and the calibration keep `OnsetDetector`, which places
+  short clicks in silence, where a prediction has nothing to learn from. A test holds the two together: a note exactly on
+  the click reviews as on it.
+- The review reads a take three times in blocks (its loudest channel, the loudness of what is new in steps of a
+  millisecond, then the samples around each attack) and never holds the whole take.
+- **Grid points:** quarter, eighth, swing eighth, sixteenth or triplet on the take's bars. The default is quarters, because the
   click plays only quarters while recording, whatever the metronome's pattern; a grid chosen for a take is kept by
   its piece and used for that piece's takes, and bars recorded again open on the grid of the take they were recorded
   into (quarters: owner, 2026-11-23; kept per piece: owner, 2026-11-24). The catch window reaches 35 % of the grid
-  spacing to each side; only the first onset in it counts.
+  spacing to each side; one onset in it counts, the first clear one. The prototype assigned all notes to the grid
+  jointly; with windows that do not overlap that gives the same as the nearest grid point, so the simpler rule stayed.
+  One exception: a first note further than 20 % of the spacing from the grid point gives way to one less than half as far
+  away. On quarters that is the swung eighth before the beat, which had counted as the beat a quarter of a second early.
+- **Swing eighths (2026-12-26)** are a grid of their own, chosen like the others, because "straight eighths" and "swung
+  on purpose" cannot be told from the notes alone. How late the "and" comes is measured between two of the player's own
+  beats, the median over the take, so laid back playing does not change it. The "ands" are then reviewed against that
+  place: their spread is how evenly the player swings. It searches from 45 to 80 %, in rounds from four beginnings, and
+  needs six beats with their "and"; else there is no number. The stored number of this grid is one no older version
+  knows; such a version opens the take on quarters.
+- **Click on 2 and 4 (2026-12-26):** a switch of the metronome, off by default and only with an even number of beats per
+  bar. The audio thread leaves the other beats out from bar 1 on, by the beat's number alone (`click.c`), so no message
+  has to arrive in time; the count-in stays on every beat. The take's stamp remembers it, and the review lists the beats
+  with and without the click apart from four counted notes each. It is locked while recording: half a take each way
+  could not be judged.
 - **Numbers:** offset in milliseconds, positive later than the click. Placement is the mean of the counted offsets.
   Spread is their standard deviation around the placement, the main number. Review accuracy combines the
   measurement's uncertainty, half the stored spread (which is the range from the earliest to the latest click), with
@@ -585,6 +652,31 @@ Live timing while playing comes next, then Linux and the iPad.
   owner's measurement of 1.2 ms gives ±1.1 ms; a measurement is refused above 2 ms spread, so only a stored spread
   above 3 ms gives the reason. The status line shows it next to placement and spread. There is no target
   placement: the owner decided against it, the review only shows where the player is.
+- **Click calibration through the microphone (2026-12-26):** the click latency, the way through the air included, is
+
+      D = (click in the mic − click sent) + (strum in the amp − strum in the mic) + (strings to mic + speakers to player − speakers to mic) / 343 m/s
+
+  The microphone's own delay is in the first and the second part and cancels, so it need not be known.
+  - *What repeats:* eight clicks at 120 BPM (about six seconds) before a session. The strums belong to an amp and a
+    microphone, the distances to a microphone and an output; both are asked for once and stored in the app's settings.
+    The clicks are never stored: they count for this session, at most twelve hours, and go when the output, the
+    microphone or the amp changes or is unplugged, and after sleep.
+  - *Below ±2 ms honestly:* the prototype's ±2.5 to 2.9 ms rested on five strums. All errors are still bounds and are
+    added: half the clicks' spread, the strums, 20 cm of distances (0.58 ms: 5 cm for the speakers, 5 cm for the
+    strings, 10 cm for a head that moves), what the clicks moved since the set-up, and 0.5 ms for the detector. Only the
+    strums can be bettered by repeating, so the set-up goes on until twice the standard error of their mean is 0.4 ms:
+    at least 12 agreeing strums, at most 60, else it is refused. That gives about ±1.6 to 1.8 ms. Not covered: a
+    distance measured wrongly by more than this.
+  - *It no longer fits* when the clicks come more than 0.5 ms (17 cm) from where they did at the set-up, or when it
+    disagrees with the cable's measurement by more than both allow. Then it is refused with its reason, and a take rests on
+    the cable's measurement as before.
+  - *In the take's stamp* it is an amp part of its own kind (`calibrated`, with its accuracy), made so that the sum with
+    the reported latencies is D. An older version cannot read that kind and shows no review instead of a wrong one.
+  - *It never starts by itself.* A key does, because a microphone that opens unasked is not acceptable, and clicks out of
+    nowhere are not either. The input policy for it (`InputPolicy.calibrationMicrophone`) allows the built-in microphone
+    only and may not record: the capture engine refuses to open a file on it. The sound stays in memory and is dropped
+    with the measurement.
+  - *Recording comes first:* pressing record ends a calibration at once, before anything else.
 - **Delay in the sound** is read from the take's sound snapshot by the layer that knows the preset format
   (SparkControl) and handed to the review as a flag. It gives a hint, not a refusal. A delay counts when it is
   switched on: a delay model of the catalog, or an unknown model on the delay place of a full chain. A take without
@@ -618,7 +710,8 @@ Live timing while playing comes next, then Linux and the iPad.
   the detector's internals, so it can be improved without rewriting the tests.
 - **Main seam, the review module:** every rule is tested there with generated audio, as all audio in this project
   is: plucks with known offsets (on, +20 ms laid back, −10 ms ahead) at several tempi and sample rates; strums
-  of 10 to 40 ms that must count from the first string; delay echoes in the same catch window that must not count;
+  of 10 to 40 ms that must count by their middle; a made-up guitar whose strings ring on (`SimulatedGuitar`); swing at
+  several ratios; delay echoes in the same catch window that must not count;
   an onset between two grid points; quiet and legato notes that must be faint; each reason for no review;
   accuracy just inside and just outside ±2 ms. The detector must hold 1 ms on clean plucks.
 - **End-to-end seam, the BlackHole loop:** a real take with the click through the loop, then a review of it: placement
@@ -627,6 +720,8 @@ Live timing while playing comes next, then Linux and the iPad.
 - **Prior art:** the click latency tests in `ClickSyncTests` (measurement found to a few samples, refused without
   signal or when uneven), the synthetic signals of `TunerAccuracyTests` and `LoudnessTests`, the BlackHole tests in
   `AudioPathTests`, and the decoding tests of older library entries (`LibraryTests`) for the optional stamp.
+- **The calibration:** its arithmetic, its limits and what makes it no longer fit are tested without devices
+  (`MicCalibrationTests`), the strums on generated sound for both inputs, the clicks through the BlackHole loop.
 - **The band** has no test seam of its own; it shows what the review gives and is checked with the self-test and
   screenshots in both appearances, like the other views.
 - **Acceptance with the owner:** the loop probe with an earbud on the pickup through the headphone output and
@@ -1127,6 +1222,12 @@ For every device, without exception:
   because the measurement's onset moved; then the loop probe (placement 0 ± 1 ms, spread under 1 ms), a check take
   of muted strums, and real playing on the beat and laid back. Live timing and the iPad after that. See
   "Timing review".
+- **Click calibration, chords, swing, 2 and 4** (2026-12-26): built. Open, with the owner at the guitar: set up the
+  calibration once with the strums and compare it with the cable's 25.4 ms, then takes of single notes, chords, with the
+  click on 2 and 4, and swing. Known limits: a strum's middle is known to about 3 ms, a strongly driven single note can
+  count 2 to 4 ms late (both get a hint), chords in sixteenths and strongly driven chords get no review, and on quarters
+  a swung "and" before a rest can still count as an early beat. The Linux app follows later (what it lacks is in
+  docs/DEVELOPMENT.md).
 - **Timing review on Linux** (the owner's wish, 2026-11-25): all four stages built (cfb00fd, 9658f61), tested on the
   Mac and through a PipeWire loop in a container. Installed on the laptop 2026-11-25 (6897750): it built
   `ampbench-rt` (gcc, PipeWire 1.6.9), 424 Linux tests green there, a `pw-loopback` on its own PipeWire put all 12
