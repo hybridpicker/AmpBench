@@ -18,6 +18,9 @@ public struct TimingBand: Equatable, Sendable {
 
         /// The beat number drawn above it: on a beat its number, nil between the beats.
         public var number: Int? { step == 0 ? beat : nil }
+
+        /// Whether the click sounded on it while recording: on the beats, after a click on 2 and 4 only on those.
+        public var hasClick: Bool
     }
 
     /// An onset beside the click line of its grid point.
@@ -51,15 +54,17 @@ public struct TimingBand: Equatable, Sendable {
     public var cellWidth: Double
     /// How far each side of its click line a cell reaches here, in seconds.
     public var cellReach: Double
-    /// Where the first grid point of the band lies in the file, and the time from one to the next.
-    private var firstTime: Double
-    private var spacing: Double
+    /// The take's grid points, and the number of the band's first one among them.
+    private var take: GridPoints
+    private var firstPoint: Int
 
     public init(review: TimingReview, grid: BeatGrid, bars: ClosedRange<Int>, width: Double) {
         self.bars = bars
         self.width = width
         resolution = review.resolution
-        let take = GridPoints(grid: grid, resolution: review.resolution)
+        var take = GridPoints(grid: grid, resolution: review.resolution)
+        if let swing = review.swing { take.swing = swing }
+        let firstPoint = take.first(ofBar: bars.lowerBound)
         let pointsPerBeat = take.pointsPerBeat
         let pointsPerBar = take.pointsPerBar
         let count = bars.count * pointsPerBar
@@ -68,18 +73,18 @@ public struct TimingBand: Equatable, Sendable {
         points = (0..<count).map { index in
             let inBar = index % pointsPerBar
             return GridPoint(bar: bars.lowerBound + index / pointsPerBar, beat: inBar / pointsPerBeat + 1,
-                             step: inBar % pointsPerBeat, x: (Double(index) + 0.5) * cellWidth)
+                             step: inBar % pointsPerBeat, x: (Double(index) + 0.5) * cellWidth,
+                             hasClick: take.hasClick(firstPoint + index, backbeatOnly: review.backbeatOnly))
         }
         barSpans = bars.enumerated().map { index, bar in
             BarSpan(bar: bar, left: Double(index * pointsPerBar) * cellWidth, width: Double(pointsPerBar) * cellWidth,
                     reviewed: review.bars.first { $0.number == bar })
         }
 
-        let reach = min(Self.reach, take.spacing / 2)
-        let firstPoint = take.first(ofBar: bars.lowerBound)
-        spacing = take.spacing
+        let reach = min(Self.reach, take.shortestSpacing / 2)
         cellReach = reach
-        firstTime = take.time(of: firstPoint)
+        self.take = take
+        self.firstPoint = firstPoint
         strokes = review.onsets.compactMap { onset in
             let point = onset.gridPoint ?? take.nearest(to: onset.time)
             let index = point - firstPoint
@@ -115,8 +120,9 @@ public struct TimingBand: Equatable, Sendable {
     /// Where a moment of the file lies in the band, such as the playhead: only within a cell, since the band shows
     /// no time between them.
     public func x(at seconds: Double) -> Double? {
-        let index = Int(((seconds - firstTime) / spacing).rounded())
-        let offset = seconds - (firstTime + Double(index) * spacing)
+        let point = take.nearest(to: seconds)
+        let index = point - firstPoint
+        let offset = seconds - take.time(of: point)
         guard index >= 0, index < points.count, abs(offset) <= cellReach else { return nil }
         return (Double(index) + 0.5 + offset / cellReach / 2) * cellWidth
     }
@@ -154,7 +160,7 @@ public struct TimingBand: Equatable, Sendable {
     private func place(of point: GridPoint, offset: String) -> String {
         guard point.step > 0 else { return tr("bar %d beat %d %@", point.bar, point.beat, offset) }
         switch resolution {
-        case .quarters, .eighths: return tr("bar %d beat %d and %@", point.bar, point.beat, offset)
+        case .quarters, .eighths, .swing: return tr("bar %d beat %d and %@", point.bar, point.beat, offset)
         case .triplets: return tr("bar %d beat %d triplet %d %@", point.bar, point.beat, point.step + 1, offset)
         case .sixteenths: return tr("bar %d beat %d sixteenth %d %@", point.bar, point.beat, point.step + 1, offset)
         }

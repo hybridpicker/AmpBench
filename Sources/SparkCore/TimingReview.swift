@@ -6,11 +6,14 @@ import Foundation
 public struct TimingStamp: Codable, Equatable, Sendable {
     /// False as soon as the click was switched off at any moment, or when it never ran from the start.
     public var clickOnThroughout: Bool
+    /// The click sounded only on every second beat after the count-in, 2 and 4 in 4/4. False in older stamps.
+    public var backbeatOnly: Bool
     /// The click latency the bars were corrected by: the parts, whether the amp's part was measured, the output's kind.
     public var latency: ClickLatency
 
-    public init(clickOnThroughout: Bool, latency: ClickLatency) {
+    public init(clickOnThroughout: Bool, backbeatOnly: Bool = false, latency: ClickLatency) {
         self.clickOnThroughout = clickOnThroughout
+        self.backbeatOnly = backbeatOnly
         self.latency = latency
     }
 
@@ -18,6 +21,7 @@ public struct TimingStamp: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         clickOnThroughout = (try? c.decodeIfPresent(Bool.self, forKey: .clickOnThroughout)) ?? false
+        backbeatOnly = (try? c.decodeIfPresent(Bool.self, forKey: .backbeatOnly)) ?? false
         latency = (try? c.decodeIfPresent(ClickLatency.self, forKey: .latency)) ?? ClickLatency()
     }
 }
@@ -26,9 +30,11 @@ public struct TimingStamp: Codable, Equatable, Sendable {
 /// take is no longer one with the click on throughout.
 public struct ClickWatch: Equatable, Sendable {
     public private(set) var onThroughout: Bool
+    private let backbeatOnly: Bool
 
-    public init(clickOnAtStart: Bool) {
+    public init(clickOnAtStart: Bool, backbeatOnly: Bool = false) {
         onThroughout = clickOnAtStart
+        self.backbeatOnly = backbeatOnly
     }
 
     public mutating func clickSwitched(on: Bool) {
@@ -36,7 +42,7 @@ public struct ClickWatch: Equatable, Sendable {
     }
 
     public func stamp(latency: ClickLatency) -> TimingStamp {
-        TimingStamp(clickOnThroughout: onThroughout, latency: latency)
+        TimingStamp(clickOnThroughout: onThroughout, backbeatOnly: backbeatOnly, latency: latency)
     }
 }
 
@@ -67,20 +73,24 @@ public struct TimingReview: Equatable, Sendable {
         }
     }
 
-    /// The grid points onsets are matched to, as points per beat.
+    /// The grid points onsets are matched to. The raw value is stored with takes and pieces: points per beat, and for
+    /// swing eighths a number no older version knows, which then opens the take on quarters.
     public enum Resolution: Int, Codable, CaseIterable, Sendable {
         case quarters = 1
         case eighths = 2
+        /// Two notes per beat, the second as late as the player puts it: that is measured, not judged.
+        case swing = 20
         case triplets = 3
         case sixteenths = 4
 
-        public var pointsPerBeat: Int { rawValue }
+        public var pointsPerBeat: Int { self == .swing ? 2 : rawValue }
 
         /// The grid's name, for choosing it.
         public var name: String {
             switch self {
             case .quarters: return tr("Quarters")
             case .eighths: return tr("Eighths")
+            case .swing: return tr("Swing eighths")
             case .triplets: return tr("Triplets")
             case .sixteenths: return tr("Sixteenths")
             }
@@ -91,6 +101,7 @@ public struct TimingReview: Equatable, Sendable {
             switch self {
             case .quarters: return tr("%d notes on quarters", count)
             case .eighths: return tr("%d notes on eighths", count)
+            case .swing: return tr("%d notes on swing eighths", count)
             case .triplets: return tr("%d notes on triplets", count)
             case .sixteenths: return tr("%d notes on sixteenths", count)
             }
@@ -100,12 +111,12 @@ public struct TimingReview: Equatable, Sendable {
     public struct Onset: Equatable, Sendable {
         public enum Status: Equatable, Sendable {
             case counted
-            /// A later onset in a catch window that already has one: a delay echo or a later string.
+            /// A later onset in a catch window that already has one, such as a delay echo.
             case laterInWindow
             /// Between the catch windows, such as a fill or a passing note.
             case outsideWindows
-            /// First in its catch window, but the detector is unsure of it: a quiet note, legato or a swell. It still
-            /// takes the window, so a later onset there, maybe its echo, does not count instead.
+            /// In a catch window before the note that counts, or without one: a quiet note, legato, a swell, or a hand or
+            /// pick touching the strings.
             case unsure
         }
 
@@ -124,16 +135,57 @@ public struct TimingReview: Equatable, Sendable {
     public enum Hint: Hashable, Sendable {
         /// The take's sound has a delay switched on: its echoes may be taken for notes.
         case delayInTheSound
+        /// Many of the counted notes are strums, or sound like it in a strongly driven sound.
+        case strums
 
         public var text: String {
             switch self {
             case .delayInTheSound:
                 return tr("Delay in the sound: echoes may count as notes. For exact practice choose a dry sound.")
+            case .strums:
+                return tr("Strums count by their middle, which is only known to about 3 ms.")
+            }
+        }
+    }
+
+    /// The counted onsets of one kind of grid point, with their own placement and spread.
+    public struct Part: Equatable, Sendable {
+        public enum Kind: Equatable, Sendable {
+            /// The beats of a take on swing eighths.
+            case beats
+            /// The eighths between them, against the player's own swing.
+            case ands
+            /// The beats the click sounded on, when it sounded only on 2 and 4.
+            case beatsWithClick
+            /// The beats it left out.
+            case beatsWithoutClick
+        }
+
+        public var kind: Kind
+        public var counted: Int
+        public var placement: Double
+        public var spread: Double
+
+        /// As the status line shows it: "Beats +3.1 ms, spread 8.0".
+        public var text: String {
+            switch kind {
+            case .beats: return tr("Beats %+.1f ms, spread %.1f", placement * 1000, spread * 1000)
+            case .ands: return tr("Ands %+.1f ms, spread %.1f", placement * 1000, spread * 1000)
+            case .beatsWithClick: return tr("Beats with click %+.1f ms, spread %.1f", placement * 1000, spread * 1000)
+            case .beatsWithoutClick: return tr("without click %+.1f ms, spread %.1f", placement * 1000, spread * 1000)
             }
         }
     }
 
     public var resolution: Resolution
+    /// How far into the beat the player put the eighths between the beats, on swing eighths: 0.5 is straight, 0.67
+    /// are triplets. Nil on every other grid.
+    public var swing: Double?
+    /// The click sounded only on every second beat of a bar, 2 and 4 in 4/4.
+    public var backbeatOnly = false
+    /// Beats and ands apart on swing eighths, beats with and without click apart after a click on 2 and 4. Empty
+    /// otherwise.
+    public var parts: [Part] = []
     public var onsets: [Onset]
     /// The mean offset of the counted onsets.
     public var placement: Double
@@ -146,8 +198,16 @@ public struct TimingReview: Equatable, Sendable {
     /// Every bar of the take, each with its own placement and spread.
     public var bars: [Bar]
 
+    /// What the status line adds for swing eighths and a click on 2 and 4: "Swing 60 % · Beats …". Nil without.
+    public var details: String? {
+        let texts = [swing.map { tr("Swing %d %%", Int(($0 * 100).rounded())) }].compactMap { $0 } + parts.map(\.text)
+        return texts.isEmpty ? nil : texts.joined(separator: " · ")
+    }
+
     /// The share of the grid spacing a catch window reaches to each side of its grid point.
     public static let catchWindow = 0.35
+    /// Further than this share of the grid spacing from its grid point, a note gives way to one much closer.
+    static let farAhead = 0.2
     /// The fewest counted onsets a review rests on: two bars of quarters (provisional, until the owner confirms it).
     public static let minimumCounted = 8
     /// The worst review accuracy a review is given with; above it there is none.
@@ -157,10 +217,15 @@ public struct TimingReview: Equatable, Sendable {
 
     /// The review accuracy a take's stamp allows: half the measurement's spread, which is the range from its
     /// earliest to its latest click, added to the detector's uncertainty. Both are bounds, not standard deviations,
-    /// so they add up. Nil when the amp part was not measured.
+    /// so they add up. A calibration through the microphone brings its accuracy along. Nil when the amp part was neither
+    /// measured nor calibrated.
     public static func accuracy(of stamp: TimingStamp) -> Double? {
-        guard case .measured(let spread, _) = stamp.latency.amp?.origin else { return nil }
-        return spread / 2 + detectorUncertainty
+        switch stamp.latency.amp?.origin {
+        case .measured(let spread, _): return spread / 2 + detectorUncertainty
+        // The calibration adds up its own errors, the detector's among them.
+        case .calibrated(let accuracy, _): return accuracy
+        case .setByHand, nil: return nil
+        }
     }
 
     /// The accuracy as the status line shows it, such as "Accuracy ±1.1 ms".
@@ -172,8 +237,7 @@ public struct TimingReview: Equatable, Sendable {
                               resolution: Resolution = .quarters, soundHasDelay: Bool = false,
                               lastBar: Int? = nil) -> Outcome {
         if let reason = reasonBeforeListening(grid: grid, stamp: stamp) { return .noReview(reason) }
-        return judge(OnsetDetector.attacks(in: samples, sampleRate: sampleRate), duration: Double(samples.count) / sampleRate,
-                     grid: grid, stamp: stamp, resolution: resolution, soundHasDelay: soundHasDelay, lastBar: lastBar)
+        return judge(NoteDetector.hear(samples, sampleRate: sampleRate), duration: Double(samples.count) / sampleRate, grid: grid, stamp: stamp, resolution: resolution, soundHasDelay: soundHasDelay, lastBar: lastBar)
     }
 
     /// The same review of a take read block by block. Nil when the reading stopped before the end.
@@ -181,26 +245,34 @@ public struct TimingReview: Equatable, Sendable {
                               resolution: Resolution = .quarters, soundHasDelay: Bool = false,
                               lastBar: Int? = nil) throws -> Outcome? {
         if let reason = reasonBeforeListening(grid: grid, stamp: stamp) { return .noReview(reason) }
-        guard let detected = try OnsetDetector.attacks(sampleRate: audio.sampleRate, read: audio.read) else { return nil }
-        return judge(detected.attacks, duration: Double(detected.frames) / audio.sampleRate, grid: grid, stamp: stamp,
+        guard let detected = try NoteDetector.hear(sampleRate: audio.sampleRate, read: audio.read) else { return nil }
+        return judge(detected, duration: Double(detected.frames) / audio.sampleRate, grid: grid, stamp: stamp,
                      resolution: resolution, soundHasDelay: soundHasDelay, lastBar: lastBar)
     }
 
-    private static func judge(_ attacks: [OnsetDetector.Attack], duration: Double, grid: BeatGrid?, stamp: TimingStamp?,
-                              resolution: Resolution, soundHasDelay: Bool, lastBar: Int?) -> Outcome {
+    static func judge(_ hearing: NoteDetector.Hearing, duration: Double, grid: BeatGrid?, stamp: TimingStamp?,
+                      resolution: Resolution, soundHasDelay: Bool, lastBar: Int?) -> Outcome {
+        let notes = hearing.notes.sorted { $0.time < $1.time }
         // Always there once `reasonBeforeListening` found nothing.
         guard let grid, let stamp, let accuracy = accuracy(of: stamp) else { return .noReview(.noBars) }
-        let points = GridPoints(grid: grid, resolution: resolution, duration: duration, lastBar: lastBar)
-        var onsets = match(attacks.map(\.time), to: points)
-        // The attacks come in the order of time, as the onsets do.
-        for index in onsets.indices where onsets[index].status == .counted && !attacks[index].isClear {
-            onsets[index].status = .unsure
+        var points = GridPoints(grid: grid, resolution: resolution, duration: duration, lastBar: lastBar)
+        var swing: Double?
+        if resolution == .swing {
+            guard let own = Self.swing(of: notes, on: points) else { return .noReview(.tooFewSwungBeats) }
+            points.swing = own
+            swing = own
         }
+        let onsets = match(notes, to: points)
         let offsets = onsets.filter(\.isCounted).compactMap(\.offset)
         guard offsets.count >= minimumCounted, let numbers = Numbers(offsets) else { return .noReview(.tooFewOnsets) }
-        return .review(TimingReview(resolution: resolution, onsets: onsets, placement: numbers.placement,
+        guard muddle(in: hearing, notes: notes, onsets: onsets, on: points) <= mostMuddle else {
+            return .noReview(.notesRunTogether)
+        }
+        guard !isCutOff(notes, onsets: onsets, by: points) else { return .noReview(.notesOffTheGrid) }
+        return .review(TimingReview(resolution: resolution, swing: swing, backbeatOnly: stamp.backbeatOnly,
+                                    parts: parts(of: onsets, on: points, backbeatOnly: stamp.backbeatOnly), onsets: onsets, placement: numbers.placement,
                                     spread: numbers.spread, counted: offsets.count,
-                                    hints: soundHasDelay ? [.delayInTheSound] : [], accuracy: accuracy,
+                                    hints: hints(soundHasDelay: soundHasDelay, notes: notes, onsets: onsets), accuracy: accuracy,
                                     bars: bars(of: onsets, on: points, takeSpread: numbers.spread)))
     }
 
@@ -209,31 +281,184 @@ public struct TimingReview: Equatable, Sendable {
         guard grid != nil else { return .noBars }
         guard let stamp else { return .recordedBeforeTheStamp }
         guard stamp.clickOnThroughout else { return .clickNotOnThroughout }
-        guard case .measured = stamp.latency.amp?.origin else { return .ampPartNotMeasured }
+        guard let accuracy = accuracy(of: stamp) else { return .ampPartNotMeasured }
         switch stamp.latency.outputKind {
         case .wired: break
         case .bluetooth: return .clickOnBluetooth
         case .airPlay: return .clickOnAirPlay
         }
         // A tiny margin, so an accuracy that is 2 ms on paper is not refused for a rounding error.
-        guard let accuracy = accuracy(of: stamp), accuracy <= worstAccuracy + 1e-9 else { return .accuracyNotGoodEnough }
+        guard accuracy <= worstAccuracy + 1e-9 else { return .accuracyNotGoodEnough }
         return nil
     }
 
-    /// Gives each onset its grid point: the nearest one, when the onset lies in its catch window and is the first there.
-    static func match(_ times: [Double], to points: GridPoints) -> [Onset] {
-        let reach = points.spacing * catchWindow
-        var taken = Set<Int>()
-        return times.sorted().map { time in
-            let point = points.nearest(to: time)
-            let offset = time - points.time(of: point)
+    /// Gives each note its grid point: the nearest one, when the note lies in its catch window. One note counts in each
+    /// window: the first that makes the sound louder, since a hand or pick touching the strings before the note does
+    /// not; without such a one the first clear note. When none is clear, none counts. A first note far ahead of the grid
+    /// point gives way to one much closer: on quarters it is the swung eighth before the beat.
+    static func match(_ notes: [NoteDetector.Note], to points: GridPoints) -> [Onset] {
+        let reach = points.shortestSpacing * catchWindow
+        let notes = notes.sorted { $0.time < $1.time }
+        var windows: [Int: [Int]] = [:]
+        var onsets = notes.enumerated().map { index, note -> Onset in
+            let point = points.nearest(to: note.time)
+            let offset = note.time - points.time(of: point)
             guard points.range.contains(point), abs(offset) <= reach else {
-                return Onset(time: time, gridPoint: nil, offset: nil, status: .outsideWindows)
+                return Onset(time: note.time, gridPoint: nil, offset: nil, status: .outsideWindows)
             }
-            let first = taken.insert(point).inserted
-            return Onset(time: time, gridPoint: point, offset: offset, status: first ? .counted : .laterInWindow)
+            windows[point, default: []].append(index)
+            return Onset(time: note.time, gridPoint: point, offset: offset, status: .laterInWindow)
+        }
+        for indices in windows.values {
+            let clear = indices.filter { notes[$0].isClear }
+            let louder = clear.filter { notes[$0].isLouder }
+            // A faint note may be in the wrong place. It never counts, nor does a softer sound beside it in its stead.
+            let first = louder.first { !notes[$0].isFaint } ?? (louder.isEmpty ? clear.first : louder.first)
+            func distance(_ index: Int) -> Double { abs(onsets[index].offset ?? .infinity) }
+            let closer = first.flatMap { first in
+                distance(first) <= points.shortestSpacing * farAhead ? nil
+                    : louder.first { $0 > first && distance($0) < distance(first) / 2 }
+            }
+            let chosen = (closer ?? first).flatMap { notes[$0].isFaint ? nil : $0 }
+            for index in indices where index <= chosen ?? indices[0] {
+                onsets[index].status = index == chosen ? .counted : .unsure
+            }
+        }
+        return onsets
+    }
+
+    private static func hints(soundHasDelay: Bool, notes: [NoteDetector.Note], onsets: [Onset]) -> [Hint] {
+        let counted = zip(notes, onsets).filter { $0.1.isCounted }
+        let strums = counted.filter { $0.0.isStrum }.count
+        return (soundHasDelay ? [.delayInTheSound] : []) + (strums * 4 >= counted.count ? [.strums] : [])
+    }
+
+    /// How much of what was played could not be told apart, as a share of the grid points played: notes that hardly stand
+    /// out from the sound before them, counted or not, and grid points without a note although about as much new sound
+    /// comes there as with one. Full chords in sixteenths and strongly driven chords are like that: notes are found, but
+    /// some at the wrong place, and nothing in a single note says so.
+    static func muddle(in hearing: NoteDetector.Hearing, notes: [NoteDetector.Note], onsets: [Onset], on points: GridPoints) -> Double {
+        let reach = points.shortestSpacing * catchWindow
+        func newSound(at time: Double) -> Double { hearing.loudestNew(from: time - 0.002, to: time + 0.012) }
+        var played = Set<Int>(), faint = 0, loudness: [Double] = []
+        for (note, onset) in zip(notes, onsets) where note.isClear {
+            if onset.isCounted, let point = onset.gridPoint {
+                played.insert(point)
+                loudness.append(newSound(at: note.start))
+            } else if note.isFaint, note.isLouder || onset.gridPoint != nil, points.range.contains(points.nearest(to: note.time)) {
+                faint += 1
+                if let point = onset.gridPoint { played.insert(point) }
+            }
+        }
+        guard let first = played.min(), let last = played.max(), !hearing.fresh.isEmpty else {
+            return played.isEmpty ? 0 : Double(faint) / Double(played.count)
+        }
+        let typical = loudness.isEmpty ? 0 : loudness.sorted()[loudness.count / 2]
+        let missed = (first...last).filter { point in
+            guard !played.contains(point) else { return false }
+            let time = points.time(of: point)
+            return hearing.loudestNew(from: time - reach, to: time + reach) >= typical / 2
+        }.count
+        return Double(faint + missed) / Double(played.count + missed)
+    }
+
+    static let mostMuddle = 0.27
+
+    /// Whether a catch window cuts through the player's notes: some lie just inside its edge and more just outside it, on
+    /// the same side. Then the counted ones are only the part that happened to fit, and their numbers would be wrong.
+    /// Notes on their own place between the grid points, such as eighths on quarters, do not reach up to the edge.
+    private static func isCutOff(_ notes: [NoteDetector.Note], onsets: [Onset], by points: GridPoints) -> Bool {
+        let spacing = points.shortestSpacing
+        var inside = (early: 0, late: 0), outside = (early: 0, late: 0), counted = 0
+        for (note, onset) in zip(notes, onsets) {
+            if let offset = onset.offset {
+                guard onset.isCounted else { continue }
+                counted += 1
+                if offset > spacing * innerEdge { inside.late += 1 }
+                if offset < -spacing * innerEdge { inside.early += 1 }
+            } else if note.isClear {
+                let point = points.nearest(to: note.time)
+                let offset = note.time - points.time(of: point)
+                guard points.range.contains(point), abs(offset) < spacing * outerEdge else { continue }
+                if offset > 0 { outside.late += 1 } else { outside.early += 1 }
+            }
+        }
+        let many = max(2, counted / 20)
+        return inside.late >= 2 && outside.late >= many || inside.early >= 2 && outside.early >= many
+    }
+
+    private static let innerEdge = 0.28
+    private static let outerEdge = 0.42
+
+    /// How far into the beat the player puts the eighths between the beats: from one of their own beats to the next, the
+    /// median over the take. So neither lying behind the click nor drifting changes it. Nil with too few beats that
+    /// have an eighth between them.
+    ///
+    /// Which note is an "and" depends on the swing, so it is found in rounds, from several beginnings; the one that
+    /// leaves the fewest notes without a place wins, then the steadiest.
+    static func swing(of notes: [NoteDetector.Note], on points: GridPoints) -> Double? {
+        var best: (share: Double, counted: Int, spread: Double)?
+        for beginning in [0.50, 0.58, 0.66, 0.74] {
+            var points = points
+            points.swing = beginning
+            var found: (share: Double, counted: Int, spread: Double)?
+            for _ in 0..<3 {
+                let counted = match(notes, to: points).filter(\.isCounted)
+                let times = Dictionary(counted.map { ($0.gridPoint ?? 0, $0.time) }, uniquingKeysWith: { first, _ in first })
+                let shares = times.compactMap { point, time -> Double? in
+                    guard point % 2 == 1, let from = times[point - 1], let to = times[point + 1], to > from else { return nil }
+                    return (time - from) / (to - from)
+                }.sorted()
+                guard shares.count >= minimumSwungBeats, let numbers = Numbers(counted.compactMap(\.offset)) else {
+                    found = nil
+                    break
+                }
+                let middle = shares.count / 2
+                let median = shares.count % 2 == 1 ? shares[middle] : (shares[middle - 1] + shares[middle]) / 2
+                points.swing = min(max(median, swingRange.lowerBound), swingRange.upperBound)
+                found = (points.swing, counted.count, numbers.spread)
+            }
+            guard let found else { continue }
+            if let known = best, (known.counted, -known.spread) >= (found.counted, -found.spread) { continue }
+            best = found
+        }
+        return best?.share
+    }
+
+    /// The swing looked for: from a little ahead of straight to a dotted eighth and beyond.
+    static let swingRange = 0.45...0.80
+    /// The fewest beats with an eighth between them a swing rests on.
+    static let minimumSwungBeats = 6
+
+    /// Beats and ands apart on swing eighths; after a click on 2 and 4 the beats with click apart from those without.
+    static func parts(of onsets: [Onset], on points: GridPoints, backbeatOnly: Bool) -> [Part] {
+        let backbeatOnly = backbeatOnly && MetronomeSettings.hasBackbeat(beatsPerBar: points.grid.beatsPerBar)
+        let isSwing = points.resolution == .swing
+        guard backbeatOnly || isSwing else { return [] }
+        var offsets: [(kind: Part.Kind, values: [Double])] = backbeatOnly ? [(.beatsWithClick, []), (.beatsWithoutClick, [])]
+            : [(.beats, [])]
+        if isSwing { offsets.append((.ands, [])) }
+        for onset in onsets where onset.isCounted {
+            guard let point = onset.gridPoint, let offset = onset.offset else { continue }
+            let kind: Part.Kind
+            if point % points.pointsPerBeat != 0 {
+                kind = .ands
+            } else if backbeatOnly {
+                kind = points.hasClick(point, backbeatOnly: true) ? .beatsWithClick : .beatsWithoutClick
+            } else {
+                kind = .beats
+            }
+            guard let index = offsets.firstIndex(where: { $0.kind == kind }) else { continue }
+            offsets[index].values.append(offset)
+        }
+        return offsets.compactMap { kind, values in
+            guard values.count >= minimumInPart, let numbers = Numbers(values) else { return nil }
+            return Part(kind: kind, counted: values.count, placement: numbers.placement, spread: numbers.spread)
         }
     }
+
+    /// The fewest counted onsets a part shows numbers for: half of what the whole review needs.
+    static let minimumInPart = minimumCounted / 2
 
     /// The mean of some offsets and their standard deviation around it. Nil without any.
     struct Numbers {
@@ -252,16 +477,20 @@ public struct TimingReview: Equatable, Sendable {
 
 /// The grid points of a take's bars on one grid, numbered from the first beat of its bars, 0 on: those that lie in
 /// the file, and for bars recorded again only those of the bars recorded, not of what rings out after them.
-struct GridPoints {
+struct GridPoints: Equatable {
     let grid: BeatGrid
+    let resolution: TimingReview.Resolution
     let pointsPerBeat: Int
-    /// The time from one grid point to the next.
+    /// The time from one grid point to the next, on swing eighths in the mean.
     let spacing: Double
+    /// How far into the beat the eighths between the beats lie. Only swing eighths move them from the middle.
+    var swing = 0.5
     /// The numbers of the take's grid points; empty when none lies in the file.
     let range: Range<Int>
 
     init(grid: BeatGrid, resolution: TimingReview.Resolution, duration: Double = .infinity, lastBar: Int? = nil) {
         self.grid = grid
+        self.resolution = resolution
         pointsPerBeat = resolution.pointsPerBeat
         spacing = grid.secondsPerBeat / Double(resolution.pointsPerBeat)
         let inFile = duration.isFinite ? Int(((duration - grid.offset) / spacing).rounded(.down)) + 1 : Int.max
@@ -271,13 +500,29 @@ struct GridPoints {
 
     var pointsPerBar: Int { grid.beatsPerBar * pointsPerBeat }
 
+    /// The time between the two closest grid points.
+    var shortestSpacing: Double {
+        resolution == .swing ? grid.secondsPerBeat * min(swing, 1 - swing) : spacing
+    }
+
     func time(of point: Int) -> Double {
-        grid.offset + Double(point) * spacing
+        let time = grid.offset + Double(point) * spacing
+        guard resolution == .swing, point % 2 != 0 else { return time }
+        return time + (swing - 0.5) * grid.secondsPerBeat
+    }
+
+    /// Whether the click sounds on a grid point: on beats, and with a click on 2 and 4 only on every second of a bar.
+    func hasClick(_ point: Int, backbeatOnly: Bool) -> Bool {
+        guard point % pointsPerBeat == 0 else { return false }
+        return !backbeatOnly || !MetronomeSettings.hasBackbeat(beatsPerBar: grid.beatsPerBar)
+            || point / pointsPerBeat % grid.beatsPerBar % 2 == 1
     }
 
     /// The grid point nearest to a moment of the file, whether the take has it or not.
     func nearest(to time: Double) -> Int {
-        Int(((time - grid.offset) / spacing).rounded())
+        let even = Int(((time - grid.offset) / spacing).rounded())
+        guard resolution == .swing else { return even }
+        return (even - 1...even + 1).min { abs(time - self.time(of: $0)) < abs(time - self.time(of: $1)) } ?? even
     }
 
     /// The first grid point of a bar.
@@ -303,8 +548,14 @@ public enum NoReviewReason: Hashable, Sendable {
     case clickOnAirPlay
     /// The review accuracy the measurement allows is worse than ±2 ms.
     case accuracyNotGoodEnough
+    /// On swing eighths: too few beats with an eighth between them to tell how far the player swings.
+    case tooFewSwungBeats
     /// Fewer clear notes on the grid points than a placement and a spread can rest on.
     case tooFewOnsets
+    /// Too many notes hardly stand out from the sound before them to tell where they are.
+    case notesRunTogether
+    /// The notes reach beyond the catch windows, so those that count are only a part of them.
+    case notesOffTheGrid
 
     /// The one line the window shows instead of a review.
     public var text: String {
@@ -318,6 +569,11 @@ public enum NoReviewReason: Hashable, Sendable {
         case .accuracyNotGoodEnough:
             return tr("No timing review: accuracy not good enough. Measure the click latency again.")
         case .tooFewOnsets: return tr("No timing review: too few clear notes.")
+        case .notesRunTogether:
+            return tr("No timing review: the notes run into each other. Play slower or with a cleaner sound.")
+        case .notesOffTheGrid:
+            return tr("No timing review: the notes lie too far from the grid. Choose another grid.")
+        case .tooFewSwungBeats: return tr("No timing review: too few beats with an eighth between them to measure the swing.")
         }
     }
 }

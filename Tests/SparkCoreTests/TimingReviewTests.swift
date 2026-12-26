@@ -106,27 +106,140 @@ final class TimingReviewTests: XCTestCase {
         print("NOTE worst onset error on clean plucks: \(String(format: "%.3f", worst * 1000)) ms")
     }
 
-    func testAStrumCountsFromItsFirstString() throws {
-        let strings = [82.4, 110, 146.8, 196, 246.9, 329.6]
-        let rate = 48_000.0
-        let grid = BeatGrid(bpm: 100, beatsPerBar: 4, offset: 0.15)
+    func testAStrumCountsByItsMiddle() throws {
+        // Down and up strokes over strings that still ring, on every beat: 10 to 40 ms from the first string to the last.
+        let grid = BeatGrid(bpm: 100, beatsPerBar: 4, offset: 0.35)
         for strum in [0.010, 0.025, 0.040] {
-            var notes: [Note] = []
-            for beat in 0..<8 {
-                let first = grid.offset + Double(beat) * grid.secondsPerBeat
-                // Down and up strokes: the first string to sound is the low or the high one.
-                let order = beat % 2 == 0 ? strings : strings.reversed()
-                for (index, frequency) in order.enumerated() {
-                    notes.append(Note(time: first + strum * Double(index) / 5, frequency: frequency, amplitude: 0.25))
-                }
+            var guitar = SimulatedGuitar()
+            let middles = (0..<16).map { beat -> Double in
+                let time = grid.offset + Double(beat) * grid.secondsPerBeat
+                let middle = guitar.strum(at: time, gap: strum / 5, down: beat % 2 == 0,
+                                          levels: [0.8, 0.9, 1, 0.9, 0.8, 0.9])
+                return middle - time
             }
-            let samples = take(notes, seconds: grid.offset + 8 * grid.secondsPerBeat + 0.3, rate: rate)
-            let review = try XCTUnwrap(review(samples, rate: rate, grid: grid, stamp: measured))
-            XCTAssertEqual(review.counted, 8, "strum of \(strum * 1000) ms")
-            for onset in review.onsets.filter(\.isCounted) {
-                XCTAssertEqual(try XCTUnwrap(onset.offset), 0, accuracy: 0.001, "strum of \(strum * 1000) ms")
+            let samples = guitar.sound(seconds: grid.offset + 16 * grid.secondsPerBeat + 0.3)
+            let review = try XCTUnwrap(review(samples, rate: guitar.rate, grid: grid, stamp: measured))
+            XCTAssertEqual(review.counted, 16, "strum of \(strum * 1000) ms")
+            let offsets = review.onsets.filter(\.isCounted).compactMap(\.offset)
+            print("NOTE strum of \(strum * 1000) ms:", offsets.map { String(format: "%.1f", $0 * 1000) })
+            for (offset, middle) in zip(offsets, middles) {
+                XCTAssertEqual(offset, middle, accuracy: 0.010, "strum of \(strum * 1000) ms")
+            }
+            // The end of a very slow strum lies past the stretch its sound is added up in.
+            XCTAssertEqual(review.placement, strum / 2, accuracy: strum < 0.03 ? 0.002 : 0.004, "strum of \(strum * 1000) ms")
+            XCTAssertEqual(review.hints, [.strums])
+        }
+    }
+
+    func testAStrumBegunEarlySoThatItsMiddleIsOnTheBeatIsOnTime() throws {
+        let grid = BeatGrid(bpm: 90, beatsPerBar: 4, offset: 0.35)
+        var guitar = SimulatedGuitar()
+        for beat in 0..<16 {
+            guitar.strum(at: grid.offset + Double(beat) * grid.secondsPerBeat - 0.015, gap: 0.006, down: true,
+                         levels: [0.9, 0.9, 0.9, 0.9, 0.9, 0.9])
+        }
+        let samples = guitar.sound(seconds: grid.offset + 16 * grid.secondsPerBeat + 0.3)
+        let review = try XCTUnwrap(review(samples, rate: guitar.rate, grid: grid, stamp: measured))
+        XCTAssertEqual(review.placement, 0, accuracy: 0.002)
+    }
+
+    func testNotesOverRingingStringsCountByTheirStart() throws {
+        // Eighths over three strings that go on ringing, with a random level: hardly louder than what rings already.
+        let grid = BeatGrid(bpm: 80, beatsPerBar: 4, offset: 0.35)
+        for seed in 1...3 {
+            var generator = SeededGenerator(seed: UInt64(seed))
+            var guitar = SimulatedGuitar()
+            var played: [Double] = []
+            for eighth in 0..<32 {
+                let offset = generator.gaussian() * 0.012
+                played.append(offset)
+                guitar.plucks.append(.init(time: grid.offset + Double(eighth) * grid.secondsPerBeat / 2 + offset,
+                                           string: 2 + Int(generator.uniform() * 3), level: 0.4 + 0.6 * generator.uniform()))
+            }
+            let samples = guitar.sound(seconds: grid.offset + 16 * grid.secondsPerBeat + 0.3, seed: UInt64(seed))
+            guard case .review(let review) = TimingReview.review(samples: samples, sampleRate: guitar.rate, grid: grid,
+                                                                 stamp: measured, resolution: .eighths) else {
+                return XCTFail("no review")
+            }
+            let counted = review.onsets.filter(\.isCounted)
+            XCTAssertGreaterThanOrEqual(counted.count, 31, "seed \(seed)")
+            let errors = counted.map { abs(($0.offset ?? 1) - played[$0.gridPoint ?? 0]) }.sorted()
+            XCTAssertLessThan(errors[errors.count * 9 / 10], 0.001, "seed \(seed): nine in ten within a millisecond")
+        }
+    }
+
+    /// Strums over 16 beats, `perBeat` of them on each, clean or driven, and where the middle of each really was.
+    private func strummed(perBeat: Int, drive: Double, seed: UInt64) -> (outcome: TimingReview.Outcome, middles: [Double]) {
+        let grid = BeatGrid(bpm: 80, beatsPerBar: 4, offset: 0.35)
+        var generator = SeededGenerator(seed: seed)
+        var guitar = SimulatedGuitar()
+        guitar.drive = drive
+        var middles: [Double] = []
+        for strum in 0..<(16 * perBeat) {
+            let time = grid.offset + Double(strum) * grid.secondsPerBeat / Double(perBeat) + generator.gaussian() * 0.008
+            let level = 0.35 + 0.65 * generator.uniform()
+            middles.append(guitar.strum(at: time, gap: 0.003 + 0.005 * generator.uniform(), down: strum % 2 == 0,
+                                        levels: (0..<6).map { _ in level * (0.7 + 0.3 * generator.uniform()) }))
+        }
+        let samples = guitar.sound(seconds: grid.offset + 16 * grid.secondsPerBeat + 0.3, seed: seed)
+        return (TimingReview.review(samples: samples, sampleRate: guitar.rate, grid: grid, stamp: measured,
+                                    resolution: perBeat == 4 ? .sixteenths : .eighths), middles)
+    }
+
+    /// In a driven sound some strums drown in the one before. They may be missing, or too many for a review, but must not
+    /// count in a wrong place.
+    func testAStrumThatHardlyStandsOutIsUnsureInsteadOfWrong() throws {
+        var reviewed = 0
+        for seed in 1...6 {
+            let (outcome, middles) = strummed(perBeat: 2, drive: 3, seed: UInt64(seed))
+            guard let review = outcome.review else {
+                XCTAssertEqual(outcome, .noReview(.notesRunTogether), "seed \(seed)")
+                continue
+            }
+            reviewed += 1
+            let counted = review.onsets.filter(\.isCounted)
+            XCTAssertGreaterThan(counted.count, 22, "seed \(seed)")
+            for onset in counted {
+                XCTAssertEqual(onset.time, middles[try XCTUnwrap(onset.gridPoint)], accuracy: 0.015, "seed \(seed)")
             }
         }
+        XCTAssertGreaterThanOrEqual(reviewed, 4)
+    }
+
+    func testNotesThatRunIntoEachOtherGiveNoNumbers() {
+        for seed in 1...2 {
+            XCTAssertNotNil(strummed(perBeat: 2, drive: 1, seed: UInt64(seed)).outcome.review, "clean chords in eighths, seed \(seed)")
+            XCTAssertEqual(strummed(perBeat: 4, drive: 1, seed: UInt64(seed)).outcome, .noReview(.notesRunTogether),
+                           "full chords in sixteenths, seed \(seed)")
+            XCTAssertEqual(strummed(perBeat: 2, drive: 6, seed: UInt64(seed)).outcome, .noReview(.notesRunTogether),
+                           "driven chords, seed \(seed)")
+        }
+    }
+
+    func testTheMeasurementAndTheReviewPlaceAClickAlike() throws {
+        // The click through a made-up amp, in silence: what the latency measurement hears, and a note right on the click.
+        let rate = 48_000.0
+        var samples = [Float](repeating: 0, count: Int(rate * 9))
+        for beat in 0..<16 {
+            let start = Int((0.35 + Double(beat) * 0.5) * rate)
+            for frame in 0..<Int(0.03 * rate) {
+                let time = Double(frame) / rate
+                samples[start + frame] += Float(0.3 * sin(2 * .pi * 1500 * time) * exp(-time * 180))
+            }
+        }
+        var state = [Float](repeating: 0, count: 2)
+        let share = Float(1 - exp(-2 * .pi * 4500 / rate))
+        var generator = SeededGenerator(seed: 9)
+        samples = samples.map { sample in
+            state[0] += share * (sample - state[0])
+            state[1] += share * (state[0] - state[1])
+            return tanh(state[1] * 2) + Float(generator.gaussian() * 0.0002)
+        }
+        let measuredTimes = OnsetDetector.attacks(in: samples, sampleRate: rate).filter(\.isClear).map(\.time)
+        let reviewed = NoteDetector.notes(in: samples, sampleRate: rate).filter(\.isClear).map(\.time)
+        XCTAssertEqual(measuredTimes.count, 16)
+        XCTAssertEqual(reviewed.count, 16)
+        for (one, other) in zip(measuredTimes, reviewed) { XCTAssertEqual(one, other, accuracy: 0.0002) }
     }
 
     func testOnlyTheFirstOnsetInACatchWindowCounts() throws {

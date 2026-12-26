@@ -56,6 +56,10 @@ public struct AmpPart: Codable, Equatable, Sendable {
         /// Found by a measurement, with the measurement's spread in seconds.
         case measured(spread: Double, date: Date)
         case setByHand
+        /// Found before the take through the speakers and the Mac's microphone, with the accuracy a timing review gets
+        /// from it. Includes the ways through the air. A version that does not know it reads no amp part at all, so it
+        /// shows no review instead of a wrong one.
+        case calibrated(accuracy: Double, date: Date)
     }
 
     public var seconds: Double

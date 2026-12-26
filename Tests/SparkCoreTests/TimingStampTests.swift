@@ -78,6 +78,9 @@ final class TimingStampTests: XCTestCase {
 
     func testAnIncompleteStampNeverPassesForMeasured() throws {
         let empty = try decode(TimingStamp.self, "{}")
+        XCTAssertFalse(empty.backbeatOnly, "a stamp from before the click on 2 and 4 had it on every beat")
+        let thinned = TimingStamp(clickOnThroughout: true, backbeatOnly: true, latency: ClickLatency())
+        XCTAssertEqual(try JSONDecoder().decode(TimingStamp.self, from: JSONEncoder().encode(thinned)), thinned)
         XCTAssertFalse(empty.clickOnThroughout)
         XCTAssertNil(empty.latency.amp)
         let broken = try decode(TimingStamp.self, #"{"clickOnThroughout": true, "latency": {"output": "x"}}"#)

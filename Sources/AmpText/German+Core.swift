@@ -160,12 +160,45 @@ extension German {
         "No timing review: accuracy not good enough. Measure the click latency again.": "Keine Timing-Auswertung: Genauigkeit nicht gut genug. Miss die Klick-Latenz noch einmal.",
         "Accuracy ±%.1f ms": "Genauigkeit ±%.1f ms",
         "No timing review: too few clear notes.": "Keine Timing-Auswertung: zu wenige klare Töne.",
+        "No timing review: too few beats with an eighth between them to measure the swing.":
+            "Keine Timing-Auswertung: zu wenige Schläge mit einer Achtel dazwischen, um den Swing zu messen.",
+        "Swing %d %%": "Swing %d %%",
+        "Strums count by their middle, which is only known to about 3 ms.":
+            "Akkordschläge zählen in ihrer Mitte, und die ist nur auf etwa 3 ms bekannt.",
+        "No timing review: the notes run into each other. Play slower or with a cleaner sound.":
+            "Keine Timing-Auswertung: Die Töne gehen ineinander über. Bitte langsamer oder mit klarerem Klang spielen.",
+        "No timing review: the notes lie too far from the grid. Choose another grid.":
+            "Keine Timing-Auswertung: Die Töne liegen zu weit weg vom Raster. Bitte ein anderes Raster wählen.",
+        "This input is only listened to. Nothing of it is recorded.":
+            "Diesem Eingang wird nur zugehört. Nichts davon wird aufgenommen.",
+        "The click arrives %+.1f ms from where it did at set-up. Were the Mac or the speakers moved? Set up the calibration again.":
+            "Der Klick kommt %+.1f ms anders an als beim Einrichten. Stehen Mac oder Lautsprecher anders? Bitte die Kalibrierung neu einrichten.",
+        "The calibration is only good to ±%.1f ms, too coarse for a timing review. Calibrate again in a quiet room.":
+            "Die Kalibrierung ist nur auf ±%.1f ms genau, zu grob für eine Timing-Auswertung. Bitte in Ruhe noch einmal kalibrieren.",
+        "The calibration differs by %+.1f ms from the measurement with the cable. One of them is wrong, so it is not used.":
+            "Die Kalibrierung weicht um %+.1f ms von der Messung mit dem Kabel ab. Eine von beiden stimmt nicht, darum wird sie nicht benutzt.",
+        "The microphone heard %d of %d clicks. Are the speakers on and loud enough? Headphones cannot be calibrated this way.":
+            "Das Mikrofon hat %d von %d Klicks gehört. Sind die Lautsprecher an und laut genug? Mit Kopfhörern geht diese Kalibrierung nicht.",
+        "The clicks arrived unevenly in the microphone (spread %.1f ms). Keep still and calibrate again.":
+            "Die Klicks kamen im Mikrofon ungleichmäßig an (Streuung %.1f ms). Bitte still halten und noch einmal kalibrieren.",
+        "Sound was lost while listening. Calibrate again.":
+            "Beim Zuhören ging Ton verloren. Bitte noch einmal kalibrieren.",
+        "The microphone does not hear the strums steadily enough. Hold the guitar close to the Mac, turn the amp down and strum the muted strings hard.":
+            "Das Mikrofon hört die Anschläge nicht gleichmäßig genug. Die Gitarre nah an den Mac halten, den Verstärker leiser drehen und die gedämpften Saiten kräftig anschlagen.",
+        "No more strums came, so the calibration stopped.":
+            "Es kamen keine Anschläge mehr, darum wurde die Kalibrierung beendet.",
+        "Beats %+.1f ms, spread %.1f": "Schläge %+.1f ms, Streuung %.1f",
+        "Ands %+.1f ms, spread %.1f": "„und“ %+.1f ms, Streuung %.1f",
+        "Beats with click %+.1f ms, spread %.1f": "Schläge mit Klick %+.1f ms, Streuung %.1f",
+        "without click %+.1f ms, spread %.1f": "ohne Klick %+.1f ms, Streuung %.1f",
         "Quarters": "Viertel",
         "Eighths": "Achtel",
+        "Swing eighths": "Swing-Achtel",
         "Triplets": "Triolen",
         "Sixteenths": "Sechzehntel",
         "%d notes on quarters": "%d Töne auf Vierteln",
         "%d notes on eighths": "%d Töne auf Achteln",
+        "%d notes on swing eighths": "%d Töne auf Swing-Achteln",
         "%d notes on triplets": "%d Töne auf Triolen",
         "%d notes on sixteenths": "%d Töne auf Sechzehnteln",
         "%+d ms": "%+d ms",
