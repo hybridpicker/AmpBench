@@ -1578,7 +1578,7 @@ final class UISelfTest {
         let first = live.click?.anchor
         model.updateMetronome { $0.bpm = 120 }
         check(await waitUntil(timeout: 5) { live.phase == .running && live.click?.anchor != first && live.problem == nil },
-              "another tempo begins anew")
+              "another tempo begins anew", detail: "\(live.phase), \(live.problem ?? "no problem"), same click \(live.click?.anchor == first)")
         model.toggleRecord()
         check(!live.isActive, "recording ends it at once")
         check(await waitUntil(timeout: 8) { model.isRecording }, "and records")
@@ -1620,7 +1620,7 @@ final class UISelfTest {
         live.toggle()
         check(!model.calibration.isRunning && !live.isActive, "and stops it when pressed again")
         live.toggle()
-        check(await waitUntil(timeout: 25) { !model.calibration.isRunning }, "unheard clicks end after a second try")
+        check(await waitUntil(timeout: 25) { !model.calibration.isRunning }, "a silent microphone ends it")
         check(!live.isActive, "without a calibration it does not start")
     }
 

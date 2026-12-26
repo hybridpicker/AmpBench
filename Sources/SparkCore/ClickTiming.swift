@@ -232,11 +232,13 @@ public enum LatencyProbe {
     /// Finds the onset of each click in the recorded samples. `expected` are file frames where the clicks would be
     /// without any delay. A click is placed where it begins, by the timing review's own onset detector, so a note
     /// played exactly on the click reviews as on it.
-    public static func analyze(samples: [Float], sampleRate: Double, expected: [Double]) -> Analysis {
+    ///
+    /// `noise` is what a click has to stand four times above; by default the loudest sample before the first click.
+    public static func analyze(samples: [Float], sampleRate: Double, expected: [Double], noise: Float? = nil) -> Analysis {
         guard let first = expected.first, sampleRate > 0 else { return Analysis(lags: [], played: expected.count) }
         let early = Int(earlyTolerance * sampleRate)
         let quietEnd = min(max(Int(first) - early, 0), samples.count)
-        let noise = samples[0..<quietEnd].reduce(Float(0)) { max($0, abs($1)) }
+        let noise = noise ?? samples[0..<quietEnd].reduce(Float(0)) { max($0, abs($1)) }
         let onsets = OnsetDetector.attacks(in: samples, sampleRate: sampleRate).map { $0.time * sampleRate }
 
         var lags: [Double] = []

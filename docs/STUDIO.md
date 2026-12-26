@@ -787,9 +787,14 @@ while playing. Built on the Mac as the area Timing (⇧⌘5).
 - **Listening.** Only between Start and Stop. Another area, a recording, a take that plays, a closed window or a changed
   device ends it; another tempo, meter or "only on 2 and 4" begins anew with a count-in.
 - **Placement is not judged.** The needle has no red. The green field of ±10 ms only names what is "on the click".
-- **The calibration's second try.** Eight clicks that were not heard are played once more, louder. On 2026-12-26 the
-  microphone once heard 0 of 8 although they sounded; the cause is not known. One loud sample just before the first
-  click would be enough, since a click has to stand four times above it.
+- **Clicks in a loud room.** On 2026-12-26 the calibration twice heard 0 of 8 clicks although they sounded. A click has to
+  stand four times above the loudest sample before the first one. A test in the owner's room, levels only, found the
+  clicks at 0.036 to 0.057 and the room at 0.008, once at 0.024: a little more hum or a step, and all eight fail
+  together. Above 900 Hz the clicks (1175 and 1760 Hz) stand about 50 times above the room. So when the clicks are not
+  clear, the same sound is worked out again without what is below 900 Hz, and a single knock before them no longer counts
+  (`MicCalibrator.find`). In a quiet room nothing changes. The two failed runs themselves were not kept, so this cause is
+  likely, not proven; a failure now writes its levels, never sound, to the system log (category `calibration`). Clicks
+  still not heard are played once more, louder, and a microphone that delivers only zeros gets a message of its own.
 - Checked: `LiveTimingTests`; the self-test `live` (notes played by the test within 1 ms of where they were, review and
   live numbers agree). Open: the owner's trial on the amp; Linux and the iPad do not have it.
 

@@ -1,4 +1,5 @@
 import CoreAudio
+import CSparkRT
 import XCTest
 @testable import SparkCore
 
@@ -134,6 +135,62 @@ final class MicCalibrationTests: XCTestCase {
         var strongest: Float = 0
         let strums = MicCalibration.strums(amp: sound.amp, mic: sound.mic, after: 0, strongest: &strongest)
         XCTAssertEqual(strums.map(\.difference), [nil, nil, nil])
+    }
+
+    /// Eight clicks as the microphone hears them, from the click's own renderer, at the levels of the owner's room.
+    private func clicksHeard(lag: Double, level: Float = 0.05) -> (samples: [Float], expected: [Double]) {
+        let rate = 44_100.0, interval = Int(rate / 2)
+        let click = spark_click_create(rate, nil)
+        defer { spark_click_destroy(click) }
+        spark_click_set_tempo(click, 120, 4, level)
+        var clicks = [Float](repeating: 0, count: 8 * interval)
+        spark_click_render(click, &clicks, UInt32(clicks.count), 0)
+        let first = 0.4 * rate, start = Int(first + lag * rate)
+        var samples = [Float](repeating: 0, count: start + clicks.count + interval)
+        for (index, value) in clicks.enumerated() { samples[start + index] = value }
+        return (samples, (0..<8).map { first + Double($0 * interval) })
+    }
+
+    private func hum(_ samples: [Float], level: Double) -> [Float] {
+        samples.enumerated().map { index, value in
+            let time = Double(index) / 44_100
+            return value + Float(level * (0.6 * sin(2 * .pi * 97 * time) + 0.4 * sin(2 * .pi * 213 * time + 1)))
+        }
+    }
+
+    func testAHummingRoomDoesNotHideTheClicks() throws {
+        let (clicks, expected) = clicksHeard(lag: 0.0344)
+        let quiet = try MicCalibrator.find(in: hum(clicks, level: 0.002), rate: 44_100, expected: expected)
+        XCTAssertEqual(quiet.lag, 0.0344, accuracy: 0.0002)
+        // What happened on 2026-12-26: a room not much louder than usual, and none of the eight clicks counts.
+        for level in [0.015, 0.03, 0.06, 0.2] {
+            let heard = hum(clicks, level: level)
+            XCTAssertEqual(LatencyProbe.analyze(samples: heard, sampleRate: 44_100, expected: expected).lags.count, 0)
+            let found = try MicCalibrator.find(in: heard, rate: 44_100, expected: expected)
+            XCTAssertEqual(found.lag, quiet.lag, accuracy: 0.00025, "hum \(level)")
+            XCTAssertLessThan(found.spread, 0.0006)
+        }
+    }
+
+    func testAKnockBeforeTheFirstClickDoesNotHideThem() throws {
+        let (clicks, expected) = clicksHeard(lag: 0.0344)
+        var heard = hum(clicks, level: 0.006)
+        // A knock on the table 0.2 s before the first click, four times as loud as the clicks.
+        for index in 0..<2000 { heard[8_800 + index] += 0.2 * Float(exp(-Double(index) / 300) * sin(Double(index) * 0.2)) }
+        XCTAssertEqual(LatencyProbe.analyze(samples: heard, sampleRate: 44_100, expected: expected).lags.count, 0)
+        XCTAssertEqual(try MicCalibrator.find(in: heard, rate: 44_100, expected: expected).lag, 0.0344, accuracy: 0.0003)
+    }
+
+    func testARoomWithoutClicksGivesNone() {
+        let (clicks, expected) = clicksHeard(lag: 0.0344)
+        let room = hum([Float](repeating: 0, count: clicks.count), level: 0.05)
+        XCTAssertThrowsError(try MicCalibrator.find(in: room, rate: 44_100, expected: expected)) {
+            guard case .clickNotHeard = $0 as? MicCalibratorError else { return XCTFail("\($0)") }
+        }
+        // Hiss as loud as the clicks: no number rather than a wrong one.
+        var random = SystemRandomNumberGenerator()
+        let hiss = clicks.map { $0 + Float.random(in: -0.05...0.05, using: &random) }
+        XCTAssertThrowsError(try MicCalibrator.find(in: hiss, rate: 44_100, expected: expected))
     }
 
     func testClicksTheMicrophoneHardlyHearsGiveNoCalibration() {

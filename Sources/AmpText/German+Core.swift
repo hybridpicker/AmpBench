@@ -177,6 +177,8 @@ extension German {
             "Die Kalibrierung ist nur auf ±%.1f ms genau, zu grob für eine Timing-Auswertung. Bitte in Ruhe noch einmal kalibrieren.",
         "The calibration differs by %+.1f ms from the measurement with the cable. One of them is wrong, so it is not used.":
             "Die Kalibrierung weicht um %+.1f ms von der Messung mit dem Kabel ab. Eine von beiden stimmt nicht, darum wird sie nicht benutzt.",
+        "The microphone delivers no sound at all. Check its input level and the permission in System Settings.":
+            "Das Mikrofon liefert gar keinen Ton. Prüfe in den Systemeinstellungen den Eingangspegel und die Berechtigung.",
         "The microphone heard %d of %d clicks. Are the speakers on and loud enough? Headphones cannot be calibrated this way.":
             "Das Mikrofon hat %d von %d Klicks gehört. Sind die Lautsprecher an und laut genug? Mit Kopfhörern geht diese Kalibrierung nicht.",
         "The clicks arrived unevenly in the microphone (spread %.1f ms). Keep still and calibrate again.":

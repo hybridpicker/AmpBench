@@ -2,10 +2,13 @@
 import AmpText
 import CoreAudio
 import Foundation
+import os
 
 public enum MicCalibratorError: LocalizedError, Equatable {
     case clickDidNotStart
     case clickNotHeard(heard: Int, played: Int)
+    /// Nothing but zeros came from the microphone.
+    case microphoneIsSilent
     case clicksUnsteady(spreadMilliseconds: Double)
     case soundLost
     /// Strummed on and on without the two signals agreeing.
@@ -17,6 +20,8 @@ public enum MicCalibratorError: LocalizedError, Equatable {
         case .clickDidNotStart: return tr("The click did not start.")
         case .clickNotHeard(let heard, let played):
             return tr("The microphone heard %d of %d clicks. Are the speakers on and loud enough? Headphones cannot be calibrated this way.", heard, played)
+        case .microphoneIsSilent:
+            return tr("The microphone delivers no sound at all. Check its input level and the permission in System Settings.")
         case .clicksUnsteady(let spread):
             return tr("The clicks arrived unevenly in the microphone (spread %.1f ms). Keep still and calibrate again.", spread)
         case .soundLost: return tr("Sound was lost while listening. Calibrate again.")
@@ -154,7 +159,7 @@ public final class MicCalibrator {
     static let clickTempo = 120.0
 
     /// Plays eight clicks and measures how late they arrive in the microphone: about six seconds. Clicks that were not
-    /// heard get a second try, louder: a single knock just before them is enough to drown them all.
+    /// heard get a second try, louder.
     public func measureClicks(mic device: InputDevice, output: OutputDevice, volume: Float = 0.6,
                               policy: InputPolicy = .calibrationMicrophone) async throws -> MicCalibration.Clicks {
         do {
@@ -192,8 +197,50 @@ public final class MicCalibrator {
         let interval = ClickTiming.beatInterval(bpm: clickTempo, inputRate: mic.rate)
         let heard = mic.samples(from: anchor - 0.4 * mic.rate)
         let expected = (0..<clicks).map { anchor + Double($0) * interval - Double(heard.first) }
-        return try evaluate(LatencyProbe.analyze(samples: Array(heard.samples), sampleRate: mic.rate, expected: expected),
-                            rate: mic.rate)
+        guard !mic.isSilent else { throw MicCalibratorError.microphoneIsSilent }
+        return try find(in: Array(heard.samples), rate: mic.rate, expected: expected)
+    }
+
+    private nonisolated static let log = Logger(subsystem: "local.ampbench", category: "calibration")
+    /// Below the click's 1175 Hz. A room's hum, steps and most of a voice lie under it: in the owner's room the clicks
+    /// stood 5 times above the room, and 50 times without what is below.
+    nonisolated static let roomEnds = 900.0
+
+    /// The clicks in what the microphone heard. A room too loud for them is listened to again without its low sounds.
+    nonisolated static func find(in samples: [Float], rate: Double, expected: [Double],
+                                 date: Date = Date()) throws -> MicCalibration.Clicks {
+        do {
+            return try evaluate(LatencyProbe.analyze(samples: samples, sampleRate: rate, expected: expected), rate: rate, date: date)
+        } catch {
+            // The filter's own beginning is not the room.
+            let skipped = min(Int(0.05 * rate), samples.count)
+            let clear = Array(MicCalibration.highPassed(samples, at: roomEnds, rate: rate)[skipped...])
+            let expected = expected.map { $0 - Double(skipped) }
+            // Levels only, so a failure can be explained without anyone's sound.
+            log.notice("Clicks not clear: \(levels(Array(samples[skipped...]), expected, rate), privacy: .public); above 900 Hz \(levels(clear, expected, rate), privacy: .public)")
+            return try evaluate(LatencyProbe.analyze(samples: clear, sampleRate: rate, expected: expected,
+                                                     noise: steadyNoise(clear, before: expected.first ?? 0, rate: rate)),
+                                rate: rate, date: date)
+        }
+    }
+
+    /// How loud the room usually is before the first click: the middle one of the peaks of 10 ms each, so a single knock
+    /// does not count. The clicks still have to agree with each other.
+    private nonisolated static func steadyNoise(_ samples: [Float], before first: Double, rate: Double) -> Float {
+        let step = max(Int(0.01 * rate), 1), end = min(max(Int(first) - step, 0), samples.count)
+        let peaks = stride(from: 0, to: end - step + 1, by: step).map { start in
+            samples[start..<start + step].reduce(Float(0)) { max($0, abs($1)) }
+        }.sorted()
+        return peaks.isEmpty ? 0 : peaks[peaks.count / 2]
+    }
+
+    /// The loudest sample before the first click and during each.
+    private nonisolated static func levels(_ samples: [Float], _ expected: [Double], _ rate: Double) -> String {
+        func peak(_ from: Double, _ to: Double) -> String {
+            let first = min(max(Int(from), 0), samples.count), end = min(max(Int(to), first), samples.count)
+            return String(format: "%.4f", samples[first..<end].reduce(Float(0)) { max($0, abs($1)) })
+        }
+        return "room \(peak(0, expected.first ?? 0)), clicks " + expected.map { peak($0, $0 + 0.1 * rate) }.joined(separator: " ")
     }
 
     /// The clicks' lag by the rules of the measurement with the cable, with words for the microphone.

@@ -255,8 +255,11 @@ public enum MicCalibration {
 
     /// The picking noise without ringing strings: two high-passes at 2 kHz. Causal, so nothing shows up before it
     /// happens.
-    static func picking(_ samples: [Float], rate: Double) -> [Float] {
-        let w = 2 * Double.pi * 2000 / rate, alpha = sin(w) / 2.0.squareRoot()
+    static func picking(_ samples: [Float], rate: Double) -> [Float] { highPassed(samples, at: 2000, rate: rate) }
+
+    /// Two second-order high-passes, one after the other.
+    static func highPassed(_ samples: [Float], at frequency: Double, rate: Double) -> [Float] {
+        let w = 2 * Double.pi * frequency / rate, alpha = sin(w) / 2.0.squareRoot()
         let a0 = 1 + alpha
         let b0 = (1 + cos(w)) / 2 / a0, b1 = -(1 + cos(w)) / a0
         let a1 = -2 * cos(w) / a0, a2 = (1 - alpha) / a0
