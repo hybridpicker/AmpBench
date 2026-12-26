@@ -1,7 +1,6 @@
 /// The German texts of the area Timing (Sources/SparkRecorderUI/LiveTiming*).
 extension German {
     static let liveTiming: [String: String] = [
-        "%+.1f ms": "%+.1f ms",
         "%+d ms": "%+d ms",
         "0 ms": "0 ms",
         "All %d notes": "Alle %d Töne",
@@ -10,13 +9,12 @@ extension German {
         "Count-in: play from the next “1” on.": "Einzähler: Spiel ab der nächsten „1“.",
         "Distances, clicks and strums: once per amp and speakers":
             "Abstände, Klicks und Anschläge: einmal pro Amp und Boxen",
-        "Every note shows a moment after you played it: a single note by its start, a chord by the middle of its strum. Nothing is recorded; R records a take as everywhere.":
-            "Jeder Ton erscheint kurz nach dem Anschlag: ein Einzelton mit seinem Beginn, ein Akkord mit der Mitte des Anschlags. Aufgenommen wird nichts; R nimmt wie überall einen Take auf.",
         "Finding your swing: so far the beats count.": "Dein Swing wird noch gesucht: Bis dahin zählen die Schläge.",
         "First eight clicks for the microphone, then a bar of count-in.":
             "Erst acht Klicks für das Mikrofon, dann ein Takt Einzähler.",
         "Last %d notes": "Letzte %d Töne",
-        "Last note": "Letzter Ton",
+        "Half of your notes: %@ to %@": "Die Hälfte deiner Töne: %@ bis %@",
+        "How your tendency went": "Verlauf deiner Tendenz",
         "Left is ahead of the click, right is behind it.": "Links ist vor dem Klick, rechts ist dahinter.",
         "Live timing": "Live-Timing",
         "Many notes lie between the grid points. Is “%@” what you play?":
@@ -27,15 +25,11 @@ extension German {
         "No safe output found for the click.": "Kein sicherer Ausgang für den Klick gefunden.",
         "Only on 2 and 4": "Nur auf 2 und 4",
         "Opening the amp and the click …": "Amp und Klick werden geöffnet …",
-        "Placement": "Lage",
-        "Placement is where you sit against the click, spread how evenly you play. A small spread is good timing, also behind the click.":
-            "Die Lage zeigt, wo du gegen den Klick sitzt, die Streuung, wie gleichmäßig du spielst. Eine kleine Streuung ist gutes Timing, auch hinter dem Klick.",
         "Play on, or stop for the result.": "Spiel weiter oder stopp für das Ergebnis.",
         "Quarters, eighths, swing eighths, triplets or sixteenths: the notes are matched to these":
             "Viertel, Achtel, Swing-Achtel, Triolen oder Sechzehntel: Diesen werden die Töne zugeordnet",
         "Ready. %@.": "Bereit. %@.",
         "Set up …": "Einrichten …",
-        "Spread": "Streuung",
         "Start live timing": "Live-Timing starten",
         "Start or stop the click and the listening (Space)": "Klick und Zuhören starten oder stoppen (Leertaste)",
         "Start without calibrating": "Ohne Kalibrierung starten",
@@ -47,13 +41,22 @@ extension German {
             "Der Klick muss einmal für diesen Amp und diese Boxen eingerichtet werden.",
         "The connection to the amp or the click's output changed, so live timing stopped. Start it again.":
             "Die Verbindung zum Amp oder der Klickausgang hat sich geändert, darum hat das Live-Timing gestoppt. Starte es neu.",
-        "The last notes": "Die letzten Töne",
+        "The middle one of your notes: as many lie before it as after it. Single slips hardly move it.":
+            "Der mittlere deiner Töne: Davor liegen gleich viele wie dahinter. Einzelne Ausrutscher verschieben ihn kaum.",
+        "The tendency is where you sit against the click, the variation how evenly you play. A small variation is good timing, also behind the click.":
+            "Die Tendenz zeigt, wo du gegen den Klick sitzt, die Schwankung, wie gleichmäßig du spielst. Eine kleine Schwankung ist gutes Timing, auch hinter dem Klick.",
+        "The tendency of your last notes, not every single one: a single note counts by its start, a chord by the middle of its strum. Nothing is recorded; R records a take as everywhere.":
+            "Die Tendenz deiner letzten Töne, nicht jeder einzelne: Ein Einzelton zählt mit seinem Beginn, ein Akkord mit der Mitte des Anschlags. Aufgenommen wird nichts; R nimmt wie überall einen Take auf.",
         "Timing area": "Bereich Timing",
+        "Variation": "Schwankung",
         "What you play": "Was du spielst",
         "Without": "Ohne",
+        "Your tendency": "Deine Tendenz",
+        "Your tendency shows after %d notes.": "Deine Tendenz erscheint nach %d Tönen.",
         "ahead": "davor",
         "behind": "dahinter",
         "none yet": "noch keiner",
         "on the click": "auf dem Klick",
+        "±%d ms": "±%d ms",
     ]
 }

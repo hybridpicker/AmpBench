@@ -276,21 +276,23 @@ gone when the calibration ends. Only the results are kept: a few numbers.
 
 #### Live timing
 
-The area Timing (`⇧⌘5`) is for practising: a click, your guitar, and after every note where it lay. Everything it needs
-is on one page.
+The area Timing (`⇧⌘5`) is for practising: a click, your guitar, and where you tend to lie against it while you play.
+Everything it needs is on one page.
 
 1. Choose the tempo and what you play: quarters, eighths, swing eighths, triplets or sixteenths. "Only on 2 and 4"
    thins the click out.
 2. `Space`, or the key "Start". If the calibration of this session is missing, the key says "Calibrate and start": eight
    clicks for the microphone, then it goes on by itself. "Without" starts on the measurement with the cable instead, if
    there is one. Without any of them the key opens the set-up first (see above).
-3. One bar of count-in, then play. About 0.2 s after each note the needle shows where it was: left is ahead of the click,
-   right is behind it, and the green field reaches 10 ms to either side. The fading strokes are the notes before it, the
-   triangle is their mean. Beside it stand placement and spread of the last 16 notes, below it the last 32 notes in turn.
-4. `Space` again stops and closes the input. The display then shows all notes of the run, by the same rules as the timing
-   review of a take, with the same reasons when there is no number.
+3. One bar of count-in, then play. From the fourth note on the needle shows your tendency over the last 16 notes: left is
+   ahead of the click, right is behind it, and the green field reaches 10 ms to either side. It is the middle one of these
+   notes, so a slip or a wrong note hardly moves it. The field around the needle holds half of the notes; "Variation" is
+   how far it reaches to either side. The line below shows how the tendency went over the last 32 notes.
+4. `Space` again stops and closes the input. The display then shows the tendency of all notes of the run. The notes
+   are found by the same rules as in the timing review of a take, with the same reasons when there is no number. The
+   review of a take gives the mean and the standard deviation instead, which stray notes move more.
 
-Placement is shown, never judged: play behind the click on purpose and watch the spread instead. Another tempo, meter or
+Placement is shown, never judged: play behind the click on purpose and watch the variation instead. Another tempo, meter or
 "Only on 2 and 4" while playing begins again with a count-in; another grid changes the display at once. If many notes lie
 between the grid points, a line asks whether the grid is the one you play.
 

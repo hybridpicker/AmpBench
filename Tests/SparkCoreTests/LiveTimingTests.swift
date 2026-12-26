@@ -165,4 +165,27 @@ final class LiveTimingTests: XCTestCase {
         print("live timing: \(took / 9) s per second of sound")
         XCTAssertLessThan(took, 9)
     }
+
+    // MARK: The tendency
+
+    func testStrayNotesHardlyMoveTheTendency() throws {
+        let even = (0..<16).map { 0.012 + 0.004 * Double($0 % 5 - 2) }
+        var strayed = even
+        for index in [3, 8, 13] { strayed[index] = 0.200 }
+        let clean = try XCTUnwrap(LiveTiming.Tendency(even)), stray = try XCTUnwrap(LiveTiming.Tendency(strayed))
+        XCTAssertEqual(clean.offset, 0.012, accuracy: 1e-9)
+        XCTAssertEqual(stray.offset, clean.offset, accuracy: 0.0045)
+        XCTAssertLessThan(stray.variation, 0.010)
+        // The mean would say 47 ms behind.
+        XCTAssertGreaterThan(strayed.reduce(0, +) / 16, 0.040)
+    }
+
+    func testTheTendencyNeedsAFewNotesAndLiesInTheMiddle() throws {
+        XCTAssertNil(LiveTiming.Tendency([0.01, 0.01, 0.01]))
+        let tendency = try XCTUnwrap(LiveTiming.Tendency([0.030, -0.010, 0.010, 0.000, 0.020]))
+        XCTAssertEqual(tendency.offset, 0.010, accuracy: 1e-9)
+        XCTAssertEqual(tendency.half.lowerBound, 0.000, accuracy: 1e-9)
+        XCTAssertEqual(tendency.half.upperBound, 0.020, accuracy: 1e-9)
+        XCTAssertEqual(tendency.variation, 0.010, accuracy: 1e-9)
+    }
 }

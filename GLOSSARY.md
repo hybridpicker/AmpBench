@@ -96,5 +96,9 @@ Something a timing review says about a take that does not stop the review, such 
 _Avoid_: Warning, error
 
 **Live timing**:
-Playing to a click in the area Timing and seeing after each note how far ahead of the click or behind it that note was. Nothing is recorded; stopping gives the review a take of the same notes would get.
+Playing to a click in the area Timing and seeing the tendency meanwhile. Nothing is recorded; stopping gives the tendency of all notes, found as in a take's review.
 _Avoid_: Timing meter, timing mode
+
+**Tendency**:
+Where a player lies against the click in live timing: the middle one (median) of the last notes. Its **variation** is half the width of the range that holds the middle half of them. Unlike placement and spread, stray notes hardly move either.
+_Avoid_: Average, trend

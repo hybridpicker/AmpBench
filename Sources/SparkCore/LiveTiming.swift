@@ -22,10 +22,36 @@ public struct LiveTiming {
         }
     }
 
+    /// Where the player tends to lie: the middle one of several notes, and between which places half of them are. A few
+    /// wrong or stray notes move neither, unlike a mean and its standard deviation.
+    public struct Tendency: Equatable, Sendable {
+        public var offset: Double
+        /// A quarter of the notes is earlier than the first, a quarter later than the last.
+        public var half: ClosedRange<Double>
+
+        /// How far the player varies around the tendency, to either side: half the width of `half`.
+        public var variation: Double { (half.upperBound - half.lowerBound) / 2 }
+
+        /// Nil below `fewest` notes.
+        public init?(_ offsets: [Double]) {
+            guard offsets.count >= LiveTiming.fewest else { return nil }
+            let sorted = offsets.sorted()
+            func place(_ share: Double) -> Double {
+                let position = share * Double(sorted.count - 1), below = Int(position)
+                let above = min(below + 1, sorted.count - 1)
+                return sorted[below] + (position - Double(below)) * (sorted[above] - sorted[below])
+            }
+            offset = place(0.5)
+            half = place(0.25)...place(0.75)
+        }
+    }
+
     /// What the window shows after each step.
     public struct Reading: Equatable, Sendable {
         /// The latest counted notes, the newest last.
         public var notes: [Note] = []
+        /// The tendency after each of the latest notes, over the `averaged` notes up to it, the newest last.
+        public var tendencies: [Tendency] = []
         /// The mean offset of the last `averaged` notes, and their standard deviation around it. Nil below `fewest`.
         public var placement: Double?
         public var spread: Double?
@@ -36,6 +62,9 @@ public struct LiveTiming {
         public var isOffTheGrid = false
         /// Seconds since the last note of any kind, or since bar 1 without one. Negative before bar 1.
         public var silence = 0.0
+
+        /// The tendency now.
+        public var tendency: Tendency? { tendencies.last }
 
         public init() {}
     }
@@ -118,8 +147,12 @@ public struct LiveTiming {
             onset.offset.map { Note(time: onset.time, offset: $0) }
         }
         reading.notes = Array(counted.suffix(Self.shown))
-        let latest = counted.suffix(Self.averaged).map(\.offset)
-        if latest.count >= Self.fewest, let numbers = TimingReview.Numbers(latest) {
+        let offsets = counted.map(\.offset)
+        reading.tendencies = (max(offsets.count - Self.shown, 0)..<offsets.count).compactMap { last in
+            Tendency(Array(offsets[max(last + 1 - Self.averaged, 0)...last]))
+        }
+        let latest = offsets.suffix(Self.averaged)
+        if latest.count >= Self.fewest, let numbers = TimingReview.Numbers(Array(latest)) {
             reading.placement = numbers.placement
             reading.spread = numbers.spread
         }

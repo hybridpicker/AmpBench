@@ -3,9 +3,10 @@ import SparkCore
 import SparkDesign
 import SwiftUI
 
-/// The area "Timing": one dark front, like the tuner and the metronome. On top the last note on a scale from ahead to
-/// behind the click and the mean of the last notes, below them every note in turn, at the bottom everything that is
-/// set for it: tempo, grid, click and calibration. Placement is shown, never judged: behind the click may be meant.
+/// The area "Timing": one dark front, like the tuner and the metronome. On top where the player tends to lie, on a scale
+/// from ahead to behind the click, and how much that varies; below them how the tendency went; at the bottom everything
+/// that is set for it: tempo, grid, click and calibration. Single notes do not show: they jump about, and what counts for
+/// practising is where they tend to. Placement is shown, never judged: behind the click may be meant.
 struct LiveTimingView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var timing: LiveTimingModel
@@ -17,11 +18,11 @@ struct LiveTimingView: View {
                 VStack(spacing: 0) {
                     VStack(spacing: 10) {
                         HStack(alignment: .top, spacing: 12) {
-                            lastNote
-                            average
+                            tendencyDisplay
+                            variationDisplay
                         }
                         .frame(height: 176)
-                        NoteTrail(notes: timing.reading.notes)
+                        TendencyTrail(tendencies: timing.reading.tendencies)
                         HStack(spacing: 14) {
                             CountLamps(beatsPerBar: model.metronome.beatsPerBar, isRunning: timing.isActive)
                             Text(status)
@@ -55,63 +56,60 @@ struct LiveTimingView: View {
 
     // MARK: Displays
 
-    private var lastNote: some View {
-        let note = timing.reading.notes.last
+    /// Of the last notes while playing, of all of them after the stop.
+    private var tendency: LiveTiming.Tendency? {
+        guard let review = timing.outcome?.review else { return timing.reading.tendency }
+        return LiveTiming.Tendency(review.onsets.filter(\.isCounted).compactMap(\.offset))
+    }
+
+    private var counted: String {
+        if let review = timing.outcome?.review { return tr("All %d notes", review.counted) }
+        let count = timing.reading.notes.count
+        return tr("Last %d notes", count < LiveTiming.fewest ? LiveTiming.averaged : min(count, LiveTiming.averaged))
+    }
+
+    private var tendencyDisplay: some View {
+        let tendency = tendency
         return Display(padding: EdgeInsets(top: 10, leading: 16, bottom: 8, trailing: 16)) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    PanelLabel(tr("Last note"), color: Theme.device.amberDim.color)
+                    PanelLabel(tr("Your tendency"), color: Theme.device.amberDim.color)
                     Spacer()
-                    Text(note.map { TimingWords.side($0.offset) } ?? "")
-                        .font(Theme.Fonts.mono(15, weight: .semibold))
-                        .foregroundStyle(Theme.device.amberDim)
-                    Text(note.map { TimingWords.whole($0.offset) } ?? "–")
+                    Text(tendency.map { TimingWords.side($0.offset) } ?? "")
+                        .font(Theme.Fonts.mono(22, weight: .semibold))
+                        .foregroundStyle(Theme.device.amber)
+                    Text(tendency.map { TimingWords.whole($0.offset) } ?? "–")
                         .font(Theme.Fonts.mono(40, weight: .semibold))
                         .foregroundStyle(Theme.device.amber)
                         .monospacedDigit()
                         .lineLimit(1)
                         .frame(minWidth: 170, alignment: .trailing)
                 }
-                OffsetScale(notes: timing.reading.notes, placement: timing.reading.placement)
+                TendencyScale(tendency: tendency)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tr("Last note"))
-        .accessibilityValue(note.map { "\(TimingWords.whole($0.offset)), \(TimingWords.side($0.offset))" } ?? tr("none yet"))
+        .accessibilityLabel(tr("Your tendency"))
+        .accessibilityValue(tendency.map { "\(TimingWords.whole($0.offset)), \(TimingWords.side($0.offset))" } ?? tr("none yet"))
+        .help(tr("The middle one of your notes: as many lie before it as after it. Single slips hardly move it."))
     }
 
-    private var averaged: Int {
-        let count = timing.reading.notes.count
-        return count == 0 ? LiveTiming.averaged : min(count, LiveTiming.averaged)
-    }
-
-    /// The last notes together while playing, all of them after the stop.
-    private var average: some View {
-        let review = timing.outcome?.review
-        let placement = review?.placement ?? timing.reading.placement
-        let spread = review?.spread ?? timing.reading.spread
-        let swing = review.map(\.swing) ?? timing.reading.swing
+    private var variationDisplay: some View {
+        let tendency = tendency
+        let swing = timing.outcome?.review.map(\.swing) ?? timing.reading.swing
         return Display(padding: EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)) {
             VStack(alignment: .leading, spacing: 3) {
-                PanelLabel(review.map { tr("All %d notes", $0.counted) } ?? tr("Last %d notes", averaged),
-                           color: Theme.device.amberDim.color)
-                Text(placement.map(TimingWords.exact) ?? "–")
+                PanelLabel(tr("Variation"), color: Theme.device.amberDim.color)
+                Text(tendency.map { tr("±%d ms", Int(($0.variation * 1000).rounded())) } ?? "–")
                     .font(Theme.Fonts.mono(30, weight: .semibold))
                     .foregroundStyle(Theme.device.amber)
                     .monospacedDigit()
                     .lineLimit(1)
-                Text(placement.map(TimingWords.side) ?? tr("Placement"))
-                    .font(Theme.Fonts.mono(12))
+                Text(tendency.map { tr("Half of your notes: %@ to %@", TimingWords.whole($0.half.lowerBound), TimingWords.whole($0.half.upperBound)) } ?? "")
+                    .font(Theme.Fonts.mono(11))
                     .foregroundStyle(Theme.device.amberDim)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                HStack(alignment: .firstTextBaseline) {
-                    Text(tr("Spread"))
-                        .foregroundStyle(Theme.device.amberDim)
-                    Spacer()
-                    Text(spread.map { tr("%.1f ms", $0 * 1000) } ?? "–")
-                        .foregroundStyle(Theme.device.amber)
-                        .monospacedDigit()
-                }
                 if timing.resolution == .swing {
                     HStack(alignment: .firstTextBaseline) {
                         Text(tr("Swing"))
@@ -122,13 +120,16 @@ struct LiveTimingView: View {
                             .monospacedDigit()
                     }
                 }
+                Text(counted)
+                    .foregroundStyle(Theme.device.amberDim)
+                    .monospacedDigit()
             }
-            .font(Theme.Fonts.mono(13, weight: .semibold))
+            .font(Theme.Fonts.mono(12, weight: .semibold))
             .frame(width: 210, alignment: .leading)
             .frame(maxHeight: .infinity, alignment: .top)
         }
         .accessibilityElement(children: .combine)
-        .help(tr("Placement is where you sit against the click, spread how evenly you play. A small spread is good timing, also behind the click."))
+        .help(tr("The tendency is where you sit against the click, the variation how evenly you play. A small variation is good timing, also behind the click."))
     }
 
     // MARK: Words
@@ -159,7 +160,8 @@ struct LiveTimingView: View {
         if reading.silence >= 4 {
             return reading.notes.isEmpty ? tr("No note heard yet. Is the guitar's volume up?") : tr("Play on, or stop for the result.")
         }
-        if timing.resolution == .swing, reading.swing == nil, !reading.notes.isEmpty {
+        if reading.tendency == nil { return tr("Your tendency shows after %d notes.", LiveTiming.fewest) }
+        if timing.resolution == .swing, reading.swing == nil {
             return tr("Finding your swing: so far the beats count.")
         }
         return tr("Left is ahead of the click, right is behind it.")
@@ -176,7 +178,7 @@ struct LiveTimingView: View {
 
     private var caption: String {
         if let problem = timing.problem { return problem }
-        return tr("Every note shows a moment after you played it: a single note by its start, a chord by the middle of its strum. Nothing is recorded; R records a take as everywhere.")
+        return tr("The tendency of your last notes, not every single one: a single note counts by its start, a chord by the middle of its strum. Nothing is recorded; R records a take as everywhere.")
     }
 
     // MARK: Controls
@@ -304,15 +306,11 @@ enum TimingWords {
         let rounded = Int((offset * 1000).rounded())
         return rounded == 0 ? tr("0 ms") : tr("%+d ms", rounded)
     }
-
-    static func exact(_ offset: Double) -> String { tr("%+.1f ms", offset * 1000) }
 }
 
-/// From 60 ms ahead of the click to 60 ms behind it: the last note as a needle, the ones before it fading, and a mark
-/// for the placement.
-private struct OffsetScale: View {
-    let notes: [LiveTiming.Note]
-    let placement: Double?
+/// From 60 ms ahead of the click to 60 ms behind it: the tendency as a needle, and half of the notes as the field around it.
+private struct TendencyScale: View {
+    let tendency: LiveTiming.Tendency?
 
     static let range = 0.060
 
@@ -338,31 +336,21 @@ private struct OffsetScale: View {
                         .foregroundStyle(Theme.device.amberDim), at: CGPoint(x: place, y: baseline + 11))
                 }
             }
-            if let placement {
-                let place = x(placement)
-                let mark = Path { path in
-                    path.move(to: CGPoint(x: place, y: 13))
-                    path.addLine(to: CGPoint(x: place - 7, y: 3))
-                    path.addLine(to: CGPoint(x: place + 7, y: 3))
-                    path.closeSubpath()
-                }
-                context.fill(mark, with: .color(Theme.device.amberHot.color))
-            }
-            for (age, note) in notes.suffix(9).dropLast().reversed().enumerated() {
-                context.stroke(line(x(note.offset), from: 22, to: baseline - 4),
-                               with: .color(Theme.device.amber.color.opacity(0.42 - Double(age) * 0.045)), lineWidth: 2)
-            }
-            if let last = notes.last {
+            if let tendency {
+                let from = x(tendency.half.lowerBound), to = x(tendency.half.upperBound)
+                let half = CGRect(x: from, y: baseline * 0.45, width: max(to - from, 4), height: baseline * 0.4)
+                context.fill(Path(roundedRect: half, cornerRadius: 4), with: .color(Theme.device.amber.color.opacity(0.28)))
+                let place = x(tendency.offset)
                 var glow = context
                 glow.addFilter(.shadow(color: Theme.device.amber.color.opacity(0.8), radius: 4))
-                glow.stroke(line(x(last.offset), from: 18, to: baseline), with: .color(Theme.device.amber.color),
-                            style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                if abs(last.offset) > Self.range {
-                    let way: CGFloat = last.offset > 0 ? 1 : -1
+                glow.stroke(line(place, from: 18, to: baseline), with: .color(Theme.device.amber.color),
+                            style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                if abs(tendency.offset) > Self.range {
+                    let way: CGFloat = tendency.offset > 0 ? 1 : -1
                     let arrow = Path { path in
-                        path.move(to: CGPoint(x: x(last.offset) + way * 6, y: 24))
-                        path.addLine(to: CGPoint(x: x(last.offset) + way * 14, y: 30))
-                        path.addLine(to: CGPoint(x: x(last.offset) + way * 6, y: 36))
+                        path.move(to: CGPoint(x: place + way * 6, y: 24))
+                        path.addLine(to: CGPoint(x: place + way * 14, y: 30))
+                        path.addLine(to: CGPoint(x: place + way * 6, y: 36))
                     }
                     context.stroke(arrow, with: .color(Theme.device.amber.color), style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 }
@@ -383,13 +371,17 @@ private struct OffsetScale: View {
     }
 }
 
-/// The last notes in turn from left to right, the click as the line in the middle: above it ahead, below it behind.
-private struct NoteTrail: View {
-    let notes: [LiveTiming.Note]
+/// How the tendency went over the last notes, from left to right, the click as the line in the middle: above it ahead,
+/// below it behind. The field around the line is half of the notes.
+private struct TendencyTrail: View {
+    let tendencies: [LiveTiming.Tendency]
+
+    /// Narrower than the scale above, so a drift of a few milliseconds shows.
+    private static let range = 0.040
 
     var body: some View {
         Canvas { context, size in
-            let range = OffsetScale.range, left: CGFloat = 74, right: CGFloat = 14
+            let range = Self.range, left: CGFloat = 74, right: CGFloat = 14
             func y(_ offset: Double) -> CGFloat {
                 size.height / 2 + CGFloat(min(max(offset, -range), range) / range) * (size.height / 2 - 9)
             }
@@ -400,32 +392,33 @@ private struct NoteTrail: View {
             click.move(to: CGPoint(x: left, y: size.height / 2))
             click.addLine(to: CGPoint(x: size.width - right, y: size.height / 2))
             context.stroke(click, with: .color(Theme.device.amber.color.opacity(0.6)), lineWidth: 1)
-            for (word, place) in [(tr("ahead"), y(-0.040)), (tr("Click"), size.height / 2), (tr("behind"), y(0.040))] {
+            for (word, place) in [(tr("ahead"), y(-range * 2 / 3)), (tr("Click"), size.height / 2), (tr("behind"), y(range * 2 / 3))] {
                 context.draw(Text(word).font(Theme.Fonts.mono(10, weight: .semibold)).foregroundStyle(Theme.device.amberDim),
                              at: CGPoint(x: 12, y: place), anchor: .leading)
             }
+            guard let last = tendencies.last else { return }
             let step = (size.width - left - right) / CGFloat(LiveTiming.shown)
-            for (index, note) in notes.enumerated() {
-                let place = left + step * (CGFloat(index) + 0.5)
-                var stem = Path()
-                stem.move(to: CGPoint(x: place, y: size.height / 2))
-                stem.addLine(to: CGPoint(x: place, y: y(note.offset)))
-                context.stroke(stem, with: .color(Theme.device.amberDim.color.opacity(0.7)), lineWidth: 1.5)
-                let isLast = index == notes.count - 1, radius: CGFloat = isLast ? 5 : 3.5
-                let dot = Path(ellipseIn: CGRect(x: place - radius, y: y(note.offset) - radius, width: 2 * radius, height: 2 * radius))
-                // Off the scale: only its ring, at the edge.
-                if abs(note.offset) > range {
-                    context.stroke(dot, with: .color(Theme.device.amber.color), lineWidth: 1.5)
-                } else {
-                    context.fill(dot, with: .color((isLast ? Theme.device.amberHot : Theme.device.amber).color))
-                }
+            func x(_ index: Int) -> CGFloat { left + step * (CGFloat(index) + 0.5) }
+            func points(_ value: (LiveTiming.Tendency) -> Double) -> [CGPoint] {
+                tendencies.enumerated().map { CGPoint(x: x($0.offset), y: y(value($0.element))) }
             }
+            var half = Path()
+            half.addLines(points(\.half.lowerBound) + points(\.half.upperBound).reversed())
+            half.closeSubpath()
+            context.fill(half, with: .color(Theme.device.amber.color.opacity(0.18)))
+            var way = Path()
+            way.addLines(points(\.offset))
+            context.stroke(way, with: .color(Theme.device.amber.color),
+                           style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+            let end = CGPoint(x: x(tendencies.count - 1), y: y(last.offset))
+            context.fill(Path(ellipseIn: CGRect(x: end.x - 5, y: end.y - 5, width: 10, height: 10)),
+                         with: .color(Theme.device.amberHot.color))
         }
         .frame(height: 104)
         .background(DisplayGlass())
         .accessibilityElement()
-        .accessibilityLabel(tr("The last notes"))
-        .accessibilityValue(notes.suffix(4).map { TimingWords.whole($0.offset) }.joined(separator: ", "))
+        .accessibilityLabel(tr("How your tendency went"))
+        .accessibilityValue(tendencies.suffix(4).map { TimingWords.whole($0.offset) }.joined(separator: ", "))
     }
 }
 

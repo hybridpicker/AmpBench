@@ -1532,9 +1532,10 @@ final class UISelfTest {
         // starts; the bars then say where they lie.
         let beat = 60.0 / 100
         var expected = 0.0
+        // Silent until one lies well, or a rejected start would be a note of its own.
         let notes = ClickEngine()
         for _ in 0..<12 {
-            do { try notes.start(device: loop.id, settings: MetronomeSettings(bpm: 100, beatsPerBar: 4, volume: 0.6), clock: model.inputClock) } catch {
+            do { try notes.start(device: loop.id, settings: MetronomeSettings(bpm: 100, beatsPerBar: 4, volume: 0), clock: model.inputClock) } catch {
                 check(false, "the test's notes start", detail: error.localizedDescription)
                 return
             }
@@ -1547,6 +1548,7 @@ final class UISelfTest {
             await wait(0.13)
         }
         defer { notes.stop() }
+        notes.update(settings: MetronomeSettings(bpm: 100, beatsPerBar: 4, volume: 0.6))
         note("NOTE the test's notes lie \(Int((expected * 1000).rounded())) ms from the click")
         check(await waitUntil(timeout: 14) { live.reading.notes.count >= 12 }, "the notes show", detail: "\(live.reading)")
         let worst = live.reading.notes.map { abs($0.offset - expected) }.max() ?? 9

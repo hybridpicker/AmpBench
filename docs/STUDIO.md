@@ -45,7 +45,7 @@ labels.
 | – | Linux, timing review stage 1: the click while recording (on/off N, tempo, time signature, tap, count-in, click output), the bars of a take and its timing stamp, bars over the waveform, the click during playback; `native/ampbench-rt.c` records and clicks on the input's clock | cfb00fd | 391 of 392 Linux tests green on the Mac (the tuner timing test fails there with or without this change); a take through a PipeWire loop in a container (Arch, PipeWire 1.6) with every click on its beat to 1.5 frames at 97, 120 and 140 BPM; installed on the laptop 2026-11-25 (6897750) with the helper built there; not yet with the amp |
 | – | Linux, timing review stages 2–4: the click latency measured per amp (`latency_probe.py`) or set by hand, the review (`timing_review.py`, rule for rule the Mac's, with its tests ported), the timing line with the grid per piece and the timing band (`timing_band.py`, `ui/timing_view.py`) | 9658f61 | 425 of 426 Linux tests green on the Mac (the tuner timing test as before); through the PipeWire loop in the container: measure, record and review gave placement 0.001 ms, spread 0.006 ms at quantum 256 and 1024; found on the way: a new click's output latency was not reported again, which would have moved the bars by the output's latency; installed on the laptop 2026-11-25 (6897750): 424 Linux tests green there, a `pw-loopback` on its PipeWire put 12 of 12 clicks on their beats (1 frame), its headphone output reports 5.3 ms; not yet with the amp |
 | – | Click calibration through the speakers and the Mac's microphone (`MicCalibration`, `MicCalibrator`), notes found over ringing strings with chords counted by the middle of the strum (`NoteDetector`), swing eighths, click on 2 and 4 | fbb4be8 … ebc34de | Swift tests green, the calibration's clicks heard through the BlackHole loop, self-test `timing` with pictures in both appearances, the iPad app builds; the owner's three recordings of the prototype through the finished review (see "Timing review"); not yet with a real microphone, speakers and amp in AmpBench itself; the Linux app has none of it yet |
-| – | Live timing on the Mac: the area Timing (⇧⌘5) with tempo, grid, click on 2 and 4 and calibration in one place, each note shown right after it was played, the full review after the stop; notes found while they sound (`LiveTiming`, `NoteDetector.Follower`) | 2026-12-26 | 823 Swift tests and the self-test `live` green (notes on BlackHole within 1 ms of where they were played); on the amp the owner's trial is open; Linux and iPad not yet |
+| – | Live timing on the Mac: the area Timing (⇧⌘5) with tempo, grid, click on 2 and 4 and calibration in one place, the tendency shown while playing, over all notes after the stop; notes found while they sound (`LiveTiming`, `NoteDetector.Follower`) | 2026-12-26 | 823 Swift tests and the self-test `live` green (notes on BlackHole within 1 ms of where they were played); on the amp the owner's trial is open; Linux and iPad not yet |
 | Phase 2 | Several devices: profiles, device choice, NEO's peculiarities, listening to the REACTOR, probe `listen`, Linux | 1e59cb0 … f59743a | finding and reading the NEO, switching MINI ↔ NEO confirmed by the owner (2026-11-09); the rest see "Open" |
 
 AmpBench has been installed in /Applications and in the Dock since 2026-11-07. At its first start it created
@@ -777,7 +777,7 @@ while playing. Built on the Mac as the area Timing (⇧⌘5).
   0.14 s after its start, when all that decides on it has been heard; grid points, catch windows and swing are
   `TimingReview`'s. The one difference: the noise floor comes from what was heard so far instead of the whole take. On
   the owner's three kept test runs 307 of 316 notes are the very same. After the stop the sound of the run (at most its last five
-  minutes, in memory) gets the full review, so the final numbers are exactly those of a take.
+  minutes, in memory) gets the full review, so the final notes are exactly those of a take.
 - **Where the bars lie.** `LiveTimingModel` reads the recorder's input through an `AudioTap`, as the tuner does. The tap
   now remembers the input frame it came in on (`spark_tap_place`), so an input that is open already works too. The click
   is the recorder's own, on the input's clock, with one bar of count-in; the bars are corrected by the same click latency,
@@ -786,6 +786,10 @@ while playing. Built on the Mac as the area Timing (⇧⌘5).
   missing: it calibrates first, or opens the set-up.
 - **Listening.** Only between Start and Stop. Another area, a recording, a take that plays, a closed window or a changed
   device ends it; another tempo, meter or "only on 2 and 4" begins anew with a count-in.
+- **The tendency, not each note.** The owner's wish after the first try (2026-12-26): single notes jump about, what counts is
+  where they tend to. The needle is the median of the last 16 notes, the field around it their middle half
+  (`LiveTiming.Tendency`). In that first run 4 of the last 32 notes lay beyond 60 ms: the mean said +2.8 ms and the
+  standard deviation 59.7 ms, which told the player nothing. A take's review keeps mean and standard deviation.
 - **Placement is not judged.** The needle has no red. The green field of ±10 ms only names what is "on the click".
 - **Clicks in a loud room.** On 2026-12-26 the calibration twice heard 0 of 8 clicks although they sounded. A click has to
   stand four times above the loudest sample before the first one. A test in the owner's room, levels only, found the

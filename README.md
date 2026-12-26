@@ -22,10 +22,9 @@
 </div>
 
 Record a take, listen right away, decide and keep practicing, in a few seconds and without the mouse; shape the
-amp's sounds in a preset editor over Bluetooth; tune; practice with a sample-exact metronome; see while playing how far ahead of the click or
-behind it each note is; and keep with every
-take the sound it was played with. Native on macOS (SwiftUI) and on Linux (Qt), with Presets, Tuner and Metronome on
-the iPad from the Mac's code, and an encrypted
+amp's sounds in a preset editor over Bluetooth; tune; practice with a sample-exact metronome; see while playing whether you
+tend to be ahead of the click or behind it; and keep with every take the sound it was played with. Native on macOS
+(SwiftUI) and on Linux (Qt), with Presets, Tuner and Metronome on the iPad from the Mac's code, and an encrypted
 store that keeps your sounds in a place of your choice.
 
 | Record | Tuner |
