@@ -284,10 +284,11 @@ Everything it needs is on one page.
 2. `Space`, or the key "Start". If the calibration of this session is missing, the key says "Calibrate and start": eight
    clicks for the microphone in the same tempo, then it goes on by itself. "Without" starts on the measurement with the cable instead, if
    there is one. Without any of them the key opens the set-up first (see above).
-3. One bar of count-in, then play. From the fourth note on the needle shows your tendency over the last 16 notes: left is
+3. One bar of count-in, then play. From the fourth note on the needle shows your tendency over the last 8 notes: left is
    behind the click, right is ahead of it, and the green field reaches 10 ms to either side. It is the middle one of these
-   notes, so a slip or a wrong note hardly moves it. The field around the needle holds half of the notes; "Variation" is
-   how far it reaches to either side. The line below shows how the tendency went over the last 32 notes.
+   notes, so a slip or a wrong note hardly moves it. The number says the same in words, such as "13 ms ahead". The field around the needle holds half of the notes;
+   "Variation" is how far it reaches to either side. When it is much larger than the tendency, the notes lie too far apart
+   for the tendency to say much. The line below shows how the tendency went over the last 32 notes.
 4. `Space` again stops and closes the input. The display then shows the tendency of all notes of the run. The notes
    are found by the same rules as in the timing review of a take, with the same reasons when there is no number. The
    review of a take gives the mean and the standard deviation instead, which stray notes move more.

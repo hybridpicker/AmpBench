@@ -787,12 +787,20 @@ while playing. Built on the Mac as the area Timing (⇧⌘5).
 - **Listening.** Only between Start and Stop. Another area, a recording, a take that plays, a closed window or a changed
   device ends it; another tempo, meter or "only on 2 and 4" begins anew with a count-in.
 - **The tendency, not each note.** The owner's wish after the first try (2026-12-26): single notes jump about, what counts is
-  where they tend to. The needle is the median of the last 16 notes, the field around it their middle half
+  where they tend to. The needle is the median of the last 8 notes, the field around it their middle half
   (`LiveTiming.Tendency`). In that first run 4 of the last 32 notes lay beyond 60 ms: the mean said +2.8 ms and the
   standard deviation 59.7 ms, which told the player nothing. A take's review keeps mean and standard deviation.
-- **Behind is on the left** (the owner's choice, 2026-12-26), so the scale carries no signs; the numbers keep them, plus is
-  later as everywhere.
-- **Placement is not judged.** The needle has no red. The green field of ±10 ms only names what is "on the click".
+- **Behind is on the left** (the owner's choice, 2026-12-26), so neither the scale nor the numbers of this area carry
+  signs: "13 ms ahead", "half of your notes: 21 ms behind to 113 ms ahead", in the order of the scale. At first the numbers
+  kept them, plus for later as everywhere, and the owner read "−13 ms" beside a needle on the right as a contradiction
+  (2026-12-27). "On the click" beside the number now means 0 ms, no longer everything in the green field.
+- **Eight notes, not sixteen** (2026-12-27). The owner felt they had to play far behind for the display to say "on the
+  click". A take played as it felt on the click (63 BPM, eighths) lay at +9 ms in the median, so nothing puts the notes too
+  early in general. But it began 42 and 32 ms ahead, and over 16 notes the display would have stayed at or ahead of the
+  click until about the 17th, while the notes from the 7th on lay mostly behind, up to 43 ms. Over 8 notes a move shows
+  after about 3 s instead of 6, and a steady player's needle wanders by ±11 instead of ±8 ms (simulated with that take's
+  spread). Whether the grid is the one played is still told from 16 notes.
+- **Placement is not judged.** The needle has no red. The green field of ±10 ms only marks what counts as on the click.
 - **Clicks in a loud room.** On 2026-12-26 the calibration twice heard 0 of 8 clicks although they sounded. A click has to
   stand four times above the loudest sample before the first one. A test in the owner's room, levels only, found the
   clicks at 0.036 to 0.057 and the room at 0.008, once at 0.024: a little more hum or a step, and all eight fail

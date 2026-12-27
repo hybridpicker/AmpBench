@@ -80,8 +80,10 @@ final class LiveTimingTests: XCTestCase {
         let review = try XCTUnwrap(TimingReview.review(samples: samples, sampleRate: rate, grid: grid, stamp: stamp).review)
         XCTAssertEqual(live.review(stamp: stamp).review, review)
         XCTAssertEqual(reading.notes.count, review.counted)
-        XCTAssertEqual(reading.placement ?? 9, review.placement, accuracy: 0.0005)
-        XCTAssertEqual(reading.spread ?? 9, review.spread, accuracy: 0.0005)
+        // The window's own numbers rest on the last notes only, so all of them are compared here.
+        let numbers = try XCTUnwrap(TimingReview.Numbers(reading.notes.map(\.offset)))
+        XCTAssertEqual(numbers.placement, review.placement, accuracy: 0.0005)
+        XCTAssertEqual(numbers.spread, review.spread, accuracy: 0.0005)
     }
 
     func testTheCountInNeverCounts() {
@@ -178,6 +180,18 @@ final class LiveTimingTests: XCTestCase {
         XCTAssertLessThan(stray.variation, 0.010)
         // The mean would say 47 ms behind.
         XCTAssertGreaterThan(strayed.reduce(0, +) / 16, 0.040)
+    }
+
+    func testTheTendencyFollowsAPlayerWhoMovesWithinABarOfEighths() throws {
+        let grid = grid()
+        let played = Array(repeating: -0.040, count: 12) + Array(repeating: 0.020, count: 8)
+        let times = played.enumerated().map { grid.offset + Double($0) * 0.3 + $1 }
+        var live = LiveTiming(sampleRate: rate, grid: grid, resolution: .eighths)
+        let reading = run(&live, sound(times, seconds: times.last! + 0.5))
+        let shown = reading.tendencies.suffix(9).map(\.offset)
+        XCTAssertEqual(try XCTUnwrap(shown.first), -0.040, accuracy: 0.001)
+        // Five notes after the move most of those shown are the new ones.
+        XCTAssertEqual(shown[shown.startIndex + 5], 0.020, accuracy: 0.001)
     }
 
     func testTheTendencyNeedsAFewNotesAndLiesInTheMiddle() throws {

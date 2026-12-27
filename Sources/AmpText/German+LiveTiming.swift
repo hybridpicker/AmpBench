@@ -1,8 +1,7 @@
 /// The German texts of the area Timing (Sources/SparkRecorderUI/LiveTiming*).
 extension German {
     static let liveTiming: [String: String] = [
-        "%+d ms": "%+d ms",
-        "0 ms": "0 ms",
+        "%d ms": "%d ms",
         "All %d notes": "Alle %d Töne",
         "Calibrate and start": "Kalibrieren und starten",
         "Calibration": "Kalibrierung",
@@ -15,7 +14,7 @@ extension German {
         "Last %d notes": "Letzte %d Töne",
         "Half of your notes: %@ to %@": "Die Hälfte deiner Töne: %@ bis %@",
         "How your tendency went": "Verlauf deiner Tendenz",
-        "Left is behind the click, right is ahead of it.": "Links ist hinter dem Klick, rechts ist davor.",
+        "Left is behind the click, right is ahead of it, green is on it.": "Links ist hinter dem Klick, rechts davor, grün darauf.",
         "Live timing": "Live-Timing",
         "Many notes lie between the grid points. Is “%@” what you play?":
             "Viele Töne liegen zwischen den Rasterpunkten. Spielst du wirklich „%@“?",

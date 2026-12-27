@@ -75,22 +75,26 @@ struct LiveTimingView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     PanelLabel(tr("Your tendency"), color: Theme.device.amberDim.color)
                     Spacer()
-                    Text(tendency.map { TimingWords.side($0.offset) } ?? "")
-                        .font(Theme.Fonts.mono(22, weight: .semibold))
-                        .foregroundStyle(Theme.device.amber)
-                    Text(tendency.map { TimingWords.whole($0.offset) } ?? "–")
+                    Text(tendency.map { TimingWords.distance($0.offset) } ?? "–")
                         .font(Theme.Fonts.mono(40, weight: .semibold))
                         .foregroundStyle(Theme.device.amber)
                         .monospacedDigit()
                         .lineLimit(1)
-                        .frame(minWidth: 170, alignment: .trailing)
+                    if let tendency {
+                        // As wide as the longer side, so the number stays in place when the side changes.
+                        Text(TimingWords.side(tendency.offset))
+                            .font(Theme.Fonts.mono(22, weight: .semibold))
+                            .foregroundStyle(Theme.device.amber)
+                            .lineLimit(1)
+                            .frame(minWidth: 108, alignment: .leading)
+                    }
                 }
                 TendencyScale(tendency: tendency)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tr("Your tendency"))
-        .accessibilityValue(tendency.map { "\(TimingWords.whole($0.offset)), \(TimingWords.side($0.offset))" } ?? tr("none yet"))
+        .accessibilityValue(tendency.map { TimingWords.whole($0.offset) } ?? tr("none yet"))
         .help(tr("The middle one of your notes: as many lie before it as after it. Single slips hardly move it."))
     }
 
@@ -105,7 +109,7 @@ struct LiveTimingView: View {
                     .foregroundStyle(Theme.device.amber)
                     .monospacedDigit()
                     .lineLimit(1)
-                Text(tendency.map { tr("Half of your notes: %@ to %@", TimingWords.whole($0.half.lowerBound), TimingWords.whole($0.half.upperBound)) } ?? "")
+                Text(tendency.map { tr("Half of your notes: %@ to %@", TimingWords.whole($0.half.upperBound), TimingWords.whole($0.half.lowerBound)) } ?? "")
                     .font(Theme.Fonts.mono(11))
                     .foregroundStyle(Theme.device.amberDim)
                     .fixedSize(horizontal: false, vertical: true)
@@ -164,7 +168,7 @@ struct LiveTimingView: View {
         if timing.resolution == .swing, reading.swing == nil {
             return tr("Finding your swing: so far the beats count.")
         }
-        return tr("Left is behind the click, right is ahead of it.")
+        return tr("Left is behind the click, right is ahead of it, green is on it.")
     }
 
     private var ready: String {
@@ -293,19 +297,23 @@ struct LiveTimingView: View {
     }
 }
 
-/// Offsets in words and numbers.
+/// Offsets as this area says them: how far and to which side, never with a sign. Behind lies on the left here, so a plus
+/// for behind would point against the needle.
 enum TimingWords {
-    /// Up to this far from the click a note is on it, for the word beside the number.
+    /// Up to this far from the click a note is on it: the green field.
     static let onTheClick = 0.010
 
+    private static func milliseconds(_ offset: Double) -> Int { Int((offset * 1000).rounded()) }
+
+    static func distance(_ offset: Double) -> String { tr("%d ms", abs(milliseconds(offset))) }
+
+    /// The side the number is on, so the two never disagree.
     static func side(_ offset: Double) -> String {
-        abs(offset) <= onTheClick ? tr("on the click") : offset < 0 ? tr("ahead") : tr("behind")
+        let rounded = milliseconds(offset)
+        return rounded == 0 ? tr("on the click") : rounded < 0 ? tr("ahead") : tr("behind")
     }
 
-    static func whole(_ offset: Double) -> String {
-        let rounded = Int((offset * 1000).rounded())
-        return rounded == 0 ? tr("0 ms") : tr("%+d ms", rounded)
-    }
+    static func whole(_ offset: Double) -> String { "\(distance(offset)) \(side(offset))" }
 }
 
 /// From 60 ms behind the click on the left to 60 ms ahead of it on the right (the owner's choice): the tendency as a needle, and half of the notes as the field around it.

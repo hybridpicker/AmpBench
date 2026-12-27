@@ -69,8 +69,11 @@ public struct LiveTiming {
         public init() {}
     }
 
-    /// The notes the placement and the spread rest on: two bars of eighths.
-    public static let averaged = 16
+    /// The notes the tendency, the placement and the spread rest on: a bar of eighths. With twice as many the needle
+    /// followed a player who had moved only after 5 s and more, and still said "ahead" while the notes lay behind.
+    public static let averaged = 8
+    /// The notes that tell whether the grid is the one played.
+    private static let gridNotes = 16
     /// The fewest notes they are given with.
     public static let fewest = 4
     /// The notes a reading hands over at most.
@@ -168,7 +171,7 @@ public struct LiveTiming {
 
     /// Whether at least two in five of the last clear notes lie outside every catch window.
     private static func isOffTheGrid(_ notes: [NoteDetector.Note], _ onsets: [TimingReview.Onset]) -> Bool {
-        let clear = zip(notes, onsets).filter { $0.0.isClear && $0.0.isLouder && !$0.0.isFaint }.suffix(averaged)
+        let clear = zip(notes, onsets).filter { $0.0.isClear && $0.0.isLouder && !$0.0.isFaint }.suffix(gridNotes)
         let outside = clear.filter { $0.1.status == .outsideWindows }.count
         return clear.count >= 8 && outside * 5 >= clear.count * 2
     }
