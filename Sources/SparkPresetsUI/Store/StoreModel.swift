@@ -75,12 +75,13 @@ final class StoreModel: ObservableObject {
     func save(_ settings: StoreSettings, password: String?) throws {
         // Fails here, with a clear text, instead of at the first sync.
         _ = try settings.location(password: password)
-        if profile.settings != settings {
+        let isAnother = profile.settings != settings
+        profile.settings = settings
+        if isAnother {
             // Another place is another store: what was in step with the old one says nothing about it.
-            try? FileManager.default.removeItem(at: profile.stateURL)
+            profile.forgetState()
             syncedSignature = nil
         }
-        profile.settings = settings
         if settings.kind == .http { try profile.setPassword(password) }
         state = .idle
         refresh()

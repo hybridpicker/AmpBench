@@ -309,6 +309,8 @@ class StoreProfile:
         self.secrets.write(StoreSecrets.PASSWORD, text or None)
 
     def forget_state(self) -> None:
+        """Forgets what was in step. To be called after the place or the key has changed: a sync that begins in between
+        then belongs to the new one, and one still on its way writes neither its state nor its time."""
         with self._state_lock:
             self._forgotten += 1
             try:
@@ -319,18 +321,18 @@ class StoreProfile:
     def save(self, settings: StoreSettings, password: str | None = None) -> None:
         """Takes a place. Raises, with a clear text, for one that cannot be used, instead of at the first sync."""
         settings.place(password)
-        if self.settings != settings:
+        is_another = self.settings != settings
+        self.settings = settings
+        if is_another:
             # Another place is another store: what was in step with the old one says nothing about it.
             self.forget_state()
-        self.settings = settings
         if settings.kind == HTTP:
             self.set_password(password)
 
     def disconnect(self) -> None:
         """Forgets the place on this device. The store itself and the key stay as they are."""
-        # First, so a sync still on its way in another thread cannot write its state or its time any more.
-        self.forget_state()
         self.settings = None
+        self.forget_state()
         self.last_sync = None
         self.set_password(None)
 
@@ -349,6 +351,7 @@ class StoreProfile:
     def sync(self, folder: Path, remove) -> SyncReport:
         """Brings `folder` and the store in step. `remove` takes a sound away that was removed on another device;
         the app passes its trash, so nothing is deleted for good."""
+        # Before the settings are read, so a change after this is noticed.
         begun = self._forgotten
 
         def keep(write) -> None:

@@ -12,6 +12,8 @@ public struct StoreProfile: @unchecked Sendable {
     public let defaults: UserDefaults
     public let keychainService: String
     public let stateURL: URL
+    /// Shared by the copies of this profile, one of which may be syncing.
+    private let forgotten = Forgotten()
 
     public init(defaults: UserDefaults, keychainService: String, stateURL: URL) {
         self.defaults = defaults
@@ -80,7 +82,7 @@ public struct StoreProfile: @unchecked Sendable {
         let identity = try AgeIdentity(text)
         try StoreKeychain.setIdentity(identity.text, service: keychainService)
         // What was in step belonged to the store of the old key.
-        try? FileManager.default.removeItem(at: stateURL)
+        forgetState()
         return identity
     }
 
@@ -93,9 +95,35 @@ public struct StoreProfile: @unchecked Sendable {
     /// Forgets the place on this device. The store itself and the key stay as they are.
     public func disconnect() {
         settings = nil
+        forgetState()
         lastSync = nil
         try? StoreKeychain.setPassword(nil, service: keychainService)
-        try? FileManager.default.removeItem(at: stateURL)
+    }
+
+    /// Forgets what was in step. A sync still on its way writes neither its state nor its time afterwards. To be called
+    /// after the place or the key has changed: a sync that begins in between then belongs to the new one.
+    public func forgetState() {
+        forgotten.forget { try? FileManager.default.removeItem(at: stateURL) }
+    }
+
+    /// Counts the times the state was forgotten, so a sync can tell whether it was since it began.
+    private final class Forgotten: @unchecked Sendable {
+        private let lock = NSLock()
+        private var times = 0
+
+        var count: Int { lock.withLock { times } }
+
+        func forget(_ remove: () -> Void) {
+            lock.withLock {
+                times += 1
+                remove()
+            }
+        }
+
+        /// Writes only when nothing was forgotten since `begun`.
+        func keep(since begun: Int, _ write: () -> Void) {
+            lock.withLock { if times == begun { write() } }
+        }
     }
 
     // MARK: Syncing
@@ -103,6 +131,8 @@ public struct StoreProfile: @unchecked Sendable {
     /// Brings `folder` and the store in step. `remove` takes a sound away that was removed on another device; the
     /// apps pass their Trash, so nothing is deleted for good.
     public func sync(folder: URL, remove: @escaping @Sendable (URL) throws -> Void) async throws -> SyncReport {
+        // Before the settings are read, so a change after this is noticed.
+        let begun = forgotten.count
         guard let settings else { throw StoreProfileError.notSetUp }
         guard let identity else { throw StoreProfileError.noKey }
         // A folder picked in the system's dialog is reachable only between these two calls.
@@ -111,9 +141,10 @@ public struct StoreProfile: @unchecked Sendable {
         defer { if scoped { picked?.stopAccessingSecurityScopedResource() } }
         let location = try settings.location(folder: settings.kind == .folder ? picked : nil, password: password)
         try FileManager.default.createDirectory(at: stateURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let store = SoundStore(folder: folder, location: location, identity: identity, stateURL: stateURL, remove: remove)
+        let store = SoundStore(folder: folder, location: location, identity: identity, stateURL: stateURL, remove: remove,
+                               keep: { [forgotten] write in forgotten.keep(since: begun, write) })
         let report = try await store.sync()
-        lastSync = Date()
+        forgotten.keep(since: begun) { lastSync = Date() }
         return report
     }
 

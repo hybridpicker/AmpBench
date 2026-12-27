@@ -93,6 +93,47 @@ final class ProfileTests: XCTestCase {
         }
     }
 
+    /// A sync runs beside the window, so it can end after the user has left the store. It then writes nothing any more.
+    func testASyncThatEndsAfterDisconnectingLeavesNothingBehind() async throws {
+        let pad = try await syncWhileRemoving { $0.disconnect() }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: pad.stateURL.path))
+        XCTAssertNil(pad.lastSync)
+        XCTAssertNil(pad.settings)
+    }
+
+    func testASyncThatEndsAfterAnotherKeyWasEnteredKeepsNoState() async throws {
+        let other = AgeIdentity.generate().text
+        let pad = try await syncWhileRemoving { _ = try $0.useKey(other) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: pad.stateURL.path))
+    }
+
+    /// Syncs a device that has to take a sound away, and does `action` to its profile at that moment, late in the sync.
+    private func syncWhileRemoving(_ action: @escaping @Sendable (StoreProfile) throws -> Void) async throws -> StoreProfile {
+        let mac = try makeProfile(try makeTemporaryFolder(self, "mac-state"))
+        let pad = try makeProfile(try makeTemporaryFolder(self, "pad-state"))
+        try withKey(mac)
+        try pad.useKey(try XCTUnwrap(mac.identity).text)
+        let settings = StoreSettings(kind: .folder, folderPath: try makeTemporaryFolder(self, "place").path)
+        mac.settings = settings
+        pad.settings = settings
+        let macSounds = try makeTemporaryFolder(self, "mac-sounds"), padSounds = try makeTemporaryFolder(self, "pad-sounds")
+        for name in ["Lead", "Clean"] {
+            try Data("made-up \(name)".utf8).write(to: macSounds.appendingPathComponent("\(name).json"))
+        }
+        _ = try await mac.sync(folder: macSounds) { _ in }
+        _ = try await pad.sync(folder: padSounds) { _ in }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: pad.stateURL.path))
+        try FileManager.default.removeItem(at: macSounds.appendingPathComponent("Lead.json"))
+        _ = try await mac.sync(folder: macSounds) { _ in }
+
+        let report = try await pad.sync(folder: padSounds) { url in
+            try FileManager.default.removeItem(at: url)
+            try action(pad)
+        }
+        XCTAssertEqual(report.removedLocally, ["Lead.json"], "the action must have happened during the sync")
+        return pad
+    }
+
     func testDisconnectingKeepsTheKeyAndForgetsThePlace() throws {
         let profile = try makeProfile(try makeTemporaryFolder(self))
         try withKey(profile)

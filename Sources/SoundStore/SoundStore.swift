@@ -81,15 +81,19 @@ public final class SoundStore: Sendable {
     private let identity: AgeIdentity
     private let stateURL: URL
     private let remove: @Sendable (URL) throws -> Void
+    private let keep: @Sendable (() -> Void) -> Void
     private let nameKey: SymmetricKey
 
+    /// `keep` gets what writes the state file and may leave it out, when the device has left this store meanwhile.
     public init(folder: URL, location: StoreLocation, identity: AgeIdentity, stateURL: URL,
-                remove: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }) {
+                remove: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) },
+                keep: @escaping @Sendable (() -> Void) -> Void = { $0() }) {
         self.folder = folder
         self.location = location
         self.identity = identity
         self.stateURL = stateURL
         self.remove = remove
+        self.keep = keep
         nameKey = SymmetricKey(data: SHA256.hash(data: Data("AmpBench store object".utf8) + identity.secret))
     }
 
@@ -167,7 +171,7 @@ public final class SoundStore: Sendable {
             try remove(folder.appendingPathComponent(path))
         }
         for path in tooLarge { plan.base[path] = base[path] }
-        saveState(State(store: plan.manifest.id, objects: plan.base))
+        keep { saveState(State(store: plan.manifest.id, objects: plan.base)) }
 
         return SyncReport(uploaded: plan.uploads, downloaded: plan.downloads, removedLocally: plan.removals,
                           markedDeleted: plan.markedDeleted, unchanged: plan.unchanged)
