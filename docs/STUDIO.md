@@ -801,6 +801,10 @@ while playing. Built on the Mac as the area Timing (⇧⌘5).
   (`MicCalibrator.find`). In a quiet room nothing changes. The two failed runs themselves were not kept, so this cause is
   likely, not proven; a failure now writes its levels, never sound, to the system log (category `calibration`). Clicks
   still not heard are played once more, louder, and a microphone that delivers only zeros gets a message of its own.
+- **The headphone socket is not the Mac's microphone.** On 2026-12-27 every set-up failed with clicks that came unevenly
+  (spread 129.3 ms). With speakers in the socket the Mac also listed the socket's microphone contact, as built-in as its own
+  microphone and before it, and the calibration listened there. `InputPolicy.calibrationMicrophone` now goes by the data
+  source too: only the internal microphone (`imic`), never the socket's (`emic`).
 - Checked: `LiveTimingTests`; the self-test `live` (notes played by the test within 1 ms of where they were, review and
   live numbers agree). Open: the owner's trial on the amp; Linux and the iPad do not have it.
 

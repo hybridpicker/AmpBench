@@ -260,6 +260,19 @@ final class MicCalibrationTests: XCTestCase {
 
     // MARK: Listening only
 
+    @MainActor func testTheHeadphoneSocketIsNotTakenForTheMacsMicrophone() throws {
+        // As the owner's Mac lists them with speakers in the socket: both built-in, the socket first.
+        func input(_ name: String, uid: String, source: UInt32) -> InputDevice {
+            InputDevice(id: 0, uid: uid, modelUID: "", name: name, channels: 1, currentRate: 44_100, maxRate: 48_000,
+                        physicalBits: 24, transport: kAudioDeviceTransportTypeBuiltIn, dataSource: source)
+        }
+        let socket = input("Externes Mikrofon", uid: "BuiltInHeadphoneInputDevice", source: 0x656D_6963)
+        let own = input("MacBook Pro-Mikrofon", uid: "BuiltInMicrophoneDevice", source: InputDevice.internalMicrophone)
+        XCTAssertEqual(MicCalibrator.microphone(among: [socket, own])?.uid, own.uid)
+        XCTAssertNil(MicCalibrator.microphone(among: [socket]))
+        XCTAssertThrowsError(try CaptureEngine(inputPolicy: .calibrationMicrophone).open(device: socket))
+    }
+
     func testTheMicrophoneIsOnlyEverListenedTo() throws {
         let policy = InputPolicy.calibrationMicrophone
         XCTAssertFalse(policy.mayRecord)

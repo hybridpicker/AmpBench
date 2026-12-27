@@ -26,9 +26,14 @@ public struct InputDevice: Identifiable, Hashable, Sendable {
     public let maxRate: Double
     public let physicalBits: Int
     public let transport: UInt32
+    /// What the device listens to, as Core Audio's four-letter code. Nil when it does not say.
+    public let dataSource: UInt32?
+
+    /// The Mac's own microphone, `imic`. The one of a headset in the headphone socket is `emic`, and built-in too.
+    public static let internalMicrophone: UInt32 = 0x696D_6963
 
     public init(id: AudioDeviceID, uid: String, modelUID: String, name: String, channels: Int, currentRate: Double,
-                maxRate: Double, physicalBits: Int, transport: UInt32) {
+                maxRate: Double, physicalBits: Int, transport: UInt32, dataSource: UInt32? = nil) {
         self.id = id
         self.uid = uid
         self.modelUID = modelUID
@@ -38,6 +43,7 @@ public struct InputDevice: Identifiable, Hashable, Sendable {
         self.maxRate = maxRate
         self.physicalBits = physicalBits
         self.transport = transport
+        self.dataSource = dataSource
     }
 
     public var identity: DeviceIdentity {
@@ -111,6 +117,13 @@ public enum AudioDevices {
         return value
     }
 
+    private static func inputSource(of device: AudioDeviceID) -> UInt32? {
+        var property = address(kAudioDevicePropertyDataSource, kAudioObjectPropertyScopeInput)
+        var value: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        return AudioObjectGetPropertyData(device, &property, 0, nil, &size, &value) == noErr ? value : nil
+    }
+
     private static func channelCount(_ streams: [AudioStreamID]) -> Int {
         physicalFormats(streams).reduce(0) { $0 + Int($1.mChannelsPerFrame) }
     }
@@ -173,7 +186,8 @@ public enum AudioDevices {
                 currentRate: current,
                 maxRate: recordingRate(available: rates, current: current),
                 physicalBits: formats.map { Int($0.mBitsPerChannel) }.max() ?? 0,
-                transport: transport(of: device)
+                transport: transport(of: device),
+                dataSource: inputSource(of: device)
             )
         }
     }
