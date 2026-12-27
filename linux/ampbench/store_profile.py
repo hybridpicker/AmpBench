@@ -23,7 +23,7 @@ from pathlib import Path
 
 from .age import AgeError, AgeIdentity
 from .i18n import tr
-from .sound_store import SoundStore, SyncReport, VerifyReport
+from .sound_store import SoundStore, SyncReport, VerifyReport, _delete
 from .store_places import FolderPlace, HTTPPlace, SSHPlace, StoreError
 
 FOLDER, SSH, HTTP = "folder", "ssh", "http"
@@ -201,6 +201,9 @@ class StoreProfile:
         self.state_file = Path(state_file)
         self.secrets = secrets
         self._lock = threading.Lock()
+        # Counts the times the state was forgotten, so a sync that began before writes nothing afterwards.
+        self._state_lock = threading.Lock()
+        self._forgotten = 0
 
     @classmethod
     def standard(cls) -> "StoreProfile":
@@ -306,10 +309,12 @@ class StoreProfile:
         self.secrets.write(StoreSecrets.PASSWORD, text or None)
 
     def forget_state(self) -> None:
-        try:
-            self.state_file.unlink()
-        except OSError:
-            pass
+        with self._state_lock:
+            self._forgotten += 1
+            try:
+                self.state_file.unlink()
+            except OSError:
+                pass
 
     def save(self, settings: StoreSettings, password: str | None = None) -> None:
         """Takes a place. Raises, with a clear text, for one that cannot be used, instead of at the first sync."""
@@ -323,14 +328,15 @@ class StoreProfile:
 
     def disconnect(self) -> None:
         """Forgets the place on this device. The store itself and the key stay as they are."""
+        # First, so a sync still on its way in another thread cannot write its state or its time any more.
+        self.forget_state()
         self.settings = None
         self.last_sync = None
         self.set_password(None)
-        self.forget_state()
 
     # MARK: Syncing
 
-    def _store(self, folder: Path, remove=None) -> SoundStore:
+    def _store(self, folder: Path, remove=_delete, keep=lambda write: write()) -> SoundStore:
         settings = self.settings
         if settings is None:
             raise ProfileError(ProfileError.NOT_SET_UP)
@@ -338,15 +344,20 @@ class StoreProfile:
         if identity is None:
             raise ProfileError(ProfileError.NO_KEY)
         place = settings.place(self.password if settings.kind == HTTP else None)
-        if remove is None:
-            return SoundStore(folder, place, identity, self.state_file)
-        return SoundStore(folder, place, identity, self.state_file, remove)
+        return SoundStore(folder, place, identity, self.state_file, remove, keep)
 
     def sync(self, folder: Path, remove) -> SyncReport:
         """Brings `folder` and the store in step. `remove` takes a sound away that was removed on another device;
         the app passes its trash, so nothing is deleted for good."""
-        report = self._store(folder, remove).sync()
-        self.last_sync = datetime.now(timezone.utc)
+        begun = self._forgotten
+
+        def keep(write) -> None:
+            with self._state_lock:
+                if self._forgotten == begun:
+                    write()
+
+        report = self._store(folder, remove, keep).sync()
+        keep(lambda: setattr(self, "last_sync", datetime.now(timezone.utc)))
         return report
 
     def verify(self, folder: Path) -> VerifyReport:

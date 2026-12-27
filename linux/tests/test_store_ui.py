@@ -209,6 +209,22 @@ def test_disconnecting_stops_syncing_and_keeps_the_key(two):
     assert not first.profile.state_file.exists() and first.profile.identity is not None
 
 
+@pytest.mark.parametrize("call", ["_scan", "_write_manifest"])
+def test_a_sync_that_ends_after_disconnecting_leaves_nothing_behind(two, monkeypatch, call):
+    # Disconnected at its beginning and late in it: whichever thread is slower, nothing comes back.
+    first, _ = two
+    (first.sounds / "Lead.json").write_text("first")
+    original = getattr(store_profile.SoundStore, call)
+
+    def disconnected(store, *arguments):
+        first.profile.disconnect()
+        return original(store, *arguments)
+    monkeypatch.setattr(store_profile.SoundStore, call, disconnected)
+    first.profile.sync(first.sounds, first._trash)
+    assert not first.profile.state_file.exists()
+    assert first.profile.last_sync is None and first.profile.settings is None
+
+
 def test_the_signature_sees_names_sizes_and_dates(tmp_path):
     (tmp_path / "Kemper").mkdir()
     (tmp_path / "Kemper" / "Jazz.json").write_text("a")

@@ -317,14 +317,17 @@ def _delete(path: Path) -> None:
 class SoundStore:
     """`place` is where the encrypted files live (store_places.py), `state_file` where this device remembers what
     was in step after its last sync, `remove` what takes a sound away that was removed on another device; the app
-    passes its trash, so nothing is deleted for good."""
+    passes its trash, so nothing is deleted for good. `keep` gets what writes the state file and may leave it out, when
+    the device has left this store meanwhile."""
 
-    def __init__(self, folder: Path, place, identity: age.AgeIdentity, state_file: Path, remove=_delete):
+    def __init__(self, folder: Path, place, identity: age.AgeIdentity, state_file: Path, remove=_delete,
+                 keep=lambda write: write()):
         self.folder = Path(folder)
         self._place = place
         self._identity = identity
         self._state_file = Path(state_file)
         self._remove = remove
+        self._keep = keep
         self._name_key = hashlib.sha256(b"AmpBench store object" + identity.secret).digest()
 
     def object_name(self, content: bytes) -> str:
@@ -404,7 +407,7 @@ class SoundStore:
                 plan.base[path] = base[path]
             else:
                 plan.base.pop(path, None)
-        self._save_state(plan.manifest.id, plan.base)
+        self._keep(lambda: self._save_state(plan.manifest.id, plan.base))
 
         return SyncReport(plan.uploads, plan.downloads, plan.removals, plan.marked_deleted, plan.unchanged)
 
