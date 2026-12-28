@@ -108,14 +108,14 @@ final class TimingGridTests: XCTestCase {
 
     func testTheGridsAndTheirNotesReadInEnglishAndGerman() {
         Texts.language = .english
-        XCTAssertEqual(TimingReview.Resolution.allCases.map(\.name), ["Quarters", "Eighths", "Swing eighths", "Triplets", "Sixteenths"])
+        XCTAssertEqual(TimingReview.Resolution.allCases.map(\.name), ["Quarters", "Eighths", "Swing eighths", "Triplets", "Sixteenths", "Mixed"])
         XCTAssertEqual(TimingReview.Resolution.allCases.map { $0.notes(16) },
                        ["16 notes on quarters", "16 notes on eighths", "16 notes on swing eighths", "16 notes on triplets",
-                        "16 notes on sixteenths"])
+                        "16 notes on sixteenths", "16 notes, mixed"])
         Texts.language = .german
-        XCTAssertEqual(TimingReview.Resolution.allCases.map(\.name), ["Viertel", "Achtel", "Swing-Achtel", "Triolen", "Sechzehntel"])
+        XCTAssertEqual(TimingReview.Resolution.allCases.map(\.name), ["Viertel", "Achtel", "Swing-Achtel", "Triolen", "Sechzehntel", "Gemischt"])
         XCTAssertEqual(TimingReview.Resolution.allCases.map { $0.notes(16) },
                        ["16 Töne auf Vierteln", "16 Töne auf Achteln", "16 Töne auf Swing-Achteln", "16 Töne auf Triolen",
-                        "16 Töne auf Sechzehnteln"])
+                        "16 Töne auf Sechzehnteln", "16 Töne, gemischt"])
     }
 }

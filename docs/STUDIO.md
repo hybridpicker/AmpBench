@@ -46,6 +46,7 @@ labels.
 | – | Linux, timing review stages 2–4: the click latency measured per amp (`latency_probe.py`) or set by hand, the review (`timing_review.py`, rule for rule the Mac's, with its tests ported), the timing line with the grid per piece and the timing band (`timing_band.py`, `ui/timing_view.py`) | 9658f61 | 425 of 426 Linux tests green on the Mac (the tuner timing test as before); through the PipeWire loop in the container: measure, record and review gave placement 0.001 ms, spread 0.006 ms at quantum 256 and 1024; found on the way: a new click's output latency was not reported again, which would have moved the bars by the output's latency; installed on the laptop 2026-11-25 (6897750): 424 Linux tests green there, a `pw-loopback` on its PipeWire put 12 of 12 clicks on their beats (1 frame), its headphone output reports 5.3 ms; not yet with the amp |
 | – | Click calibration through the speakers and the Mac's microphone (`MicCalibration`, `MicCalibrator`), notes found over ringing strings with chords counted by the middle of the strum (`NoteDetector`), swing eighths, click on 2 and 4 | fbb4be8 … ebc34de | Swift tests green, the calibration's clicks heard through the BlackHole loop, self-test `timing` with pictures in both appearances, the iPad app builds; the owner's three recordings of the prototype through the finished review (see "Timing review"); not yet with a real microphone, speakers and amp in AmpBench itself; the Linux app has none of it yet |
 | – | Live timing on the Mac: the area Timing (⇧⌘5) with tempo, grid, click on 2 and 4 and calibration in one place, the tendency shown while playing, over all notes after the stop; notes found while they sound (`LiveTiming`, `NoteDetector.Follower`) | 2026-12-26 | 823 Swift tests and the self-test `live` green (notes on BlackHole within 1 ms of where they were played); on the amp the owner's trial is open; Linux and iPad not yet |
+| – | Mixed grid for the timing review and live timing on the Mac: straight, swung and triplet beats told apart beat by beat (`TimingReview+Mixed`), each kind of note with its own numbers, the band with each beat's own click lines | 2026-12-28 | written in a Linux container: the tests of the review, the band, live timing and the texts green there, with a stand-in for Accelerate and without those that need files or Core Audio; the window's code neither built nor seen yet, `swift test` and the self-tests `timing` and `live` on the Mac open; Linux and iPad not yet |
 | Phase 2 | Several devices: profiles, device choice, NEO's peculiarities, listening to the REACTOR, probe `listen`, Linux | 1e59cb0 … f59743a | finding and reading the NEO, switching MINI ↔ NEO confirmed by the owner (2026-11-09); the rest see "Open" |
 
 AmpBench has been installed in /Applications and in the Dock since 2026-11-07. At its first start it created
@@ -495,7 +496,7 @@ Live timing while playing came after it (see "Live timing" below), then Linux; t
     slow strum begun a little early, which sounds on the beat, counts as on the beat. (Until 2026-12-26 a chord
     counted by its first string.)
 20. As the owner, I want only one onset near a grid point to count, so that delay echoes do not count as notes.
-21. As the owner, I want to choose the grid: quarters, eighths, swing eighths, sixteenths or triplets, so that the
+21. As the owner, I want to choose the grid: quarters, eighths, swing eighths, sixteenths, triplets or mixed, so that the
     review matches what I practise.
 22. As the owner, I want the grid to start at quarters, the beats the click plays while recording, and a piece to
     keep the grid I chose for it, so that the usual case needs no choice.
@@ -542,6 +543,8 @@ Live timing while playing came after it (see "Live timing" below), then Linux; t
     without, so that I see whether I hold the time on my own.
 45. As the owner, I want swung eighths reviewed by the swing I play, shown in percent and never as an error, so that I
     can practise swinging evenly.
+46. As the owner, I want eighths, sixteenths and shuffle in turn to be reviewed too, so that I need not keep to one note
+    value while practising.
 
 ### Implementation Decisions
 
@@ -574,7 +577,7 @@ Live timing while playing came after it (see "Live timing" below), then Linux; t
 - **Reasons for no review**, checked in this order: no bars; no timing stamp (recorded before this change), checked
   before the click since only the stamp knows whether it stayed on; the click not on throughout; the amp part neither
   measured nor calibrated; a Bluetooth click output; an AirPlay click output; review accuracy worse than ±2 ms; too few
-  beats with an "and" for the swing; too few counted onsets; notes that run into each other; notes that lie too far from
+  beats with an "and" for the swing; on the mixed grid, too fast or too uneven to tell its feels apart; too few counted onsets; notes that run into each other; notes that lie too far from
   the grid.
 - **Notes that run into each other:** in full chords in sixteenths and strongly driven chords many notes hardly stand out
   from the sound before them (their first 10 ms less than twice as loud as the new sound just before). Such a note may be
@@ -639,6 +642,32 @@ Live timing while playing came after it (see "Live timing" below), then Linux; t
   place: their spread is how evenly the player swings. It searches from 45 to 80 %, in rounds from four beginnings, and
   needs six beats with their "and"; else there is no number. The stored number of this grid is one no older version
   knows; such a version opens the take on quarters.
+- **Mixed grid (2026-12-28, the owner's wish: not always the same note value, but eighths, sixteenths and shuffle in
+  turn):** `TimingReview.mixture` gives every beat a feel: straight (eighths and sixteenths), swung (the player's own swing,
+  56 to 72 %) or triplet. The places of swung eighths and triplets lie only a twelfth of a beat from those of sixteenths, so
+  one note proves nothing. Each feel costs a beat's notes the square of their distances, in standard deviations of the
+  player's own beats, a change of feel has a price, and the cheapest way through all beats wins (Viterbi). A beat whose second
+  best feel is almost as good is unclear: it keeps only its beat, and what lies between does not count. So do swung beats
+  while fewer than six are there to measure the swing, and beats a swing would explain only a little better. When a
+  fifth of the divided beats are unclear, a hint says so. When a twelfth of a beat is less than 1.9 standard deviations
+  of the player's beats, there is no review, only the reason; live timing then counts the beats alone.
+- **The mixed grid's catch windows** are a sixteenth's 35 %, but lie around the median of the player's own beats, not around the
+  click. Without that, playing steadily 35 ms late at 100 BPM fell out of them, and nearly every such take was
+  refused. The offsets count from the click as everywhere.
+- **How sure the mixed grid is (simulated notes, 30 takes of 64 beats each; a drift of 2 ms per beat besides the spread):**
+  share of counted notes given to a wrong place
+
+  | Playing | Spread 15 ms, 80 BPM | 100 BPM | 120 BPM | 140 BPM | Spread 25 ms, 80 BPM |
+  | --- | --- | --- | --- | --- | --- |
+  | Straight, every length | 0 % | 0 % | 0 % | 0 % | 0 % |
+  | Shuffle with triplets, 60 or 67 % | 0 % | 0 % | 0.2 % | 0.2 % | 0.3 % |
+  | Four bars straight, four of shuffle | 0 % | 0 % | 0.2 % | 0.8 % | 0.6 % |
+  | One bar of each in turn | 0.2 % | 0.6 % | 1.8 % | 3.8 % | 3.4 % |
+  | Straight, every eighth beat a triplet | 0.2 % | 1.0 % | 2.0 % | 3.0 % | 2.4 % |
+
+  At a spread of 25 ms about a third of the takes at 100 BPM and nearly all from 140 BPM on are refused. Swung sixteenths are not a feel of
+  their own yet. The stored number of this grid (40) is one no older version knows, nor the Linux app; they open the take
+  on quarters.
 - **Click on 2 and 4 (2026-12-26):** a switch of the metronome, off by default and only with an even number of beats per
   bar. The audio thread leaves the other beats out from bar 1 on, by the beat's number alone (`click.c`), so no message
   has to arrive in time; the count-in stays on every beat. The take's stamp remembers it, and the review lists the beats
@@ -1275,6 +1304,8 @@ For every device, without exception:
   because the measurement's onset moved; then the loop probe (placement 0 ± 1 ms, spread under 1 ms), a check take
   of muted strums, and real playing on the beat and laid back. Live timing and the iPad after that. See
   "Timing review".
+- **Mixed grid** (2026-12-28): written, not yet built on the Mac. Open: `swift test`, the self-tests `timing` and `live` with their pictures (the
+  sixth key "Mix" in the smallest window), then the owner's own playing with eighths, sixteenths and shuffle in turn.
 - **Click calibration, chords, swing, 2 and 4** (2026-12-26): built. Open, with the owner at the guitar: set up the
   calibration once with the strums and compare it with the cable's 25.4 ms, then takes of single notes, chords, with the
   click on 2 and 4, and swing. Known limits: a strum's middle is known to about 3 ms, a strongly driven single note can

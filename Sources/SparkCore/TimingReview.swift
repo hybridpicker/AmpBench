@@ -74,7 +74,7 @@ public struct TimingReview: Equatable, Sendable {
     }
 
     /// The grid points onsets are matched to. The raw value is stored with takes and pieces: points per beat, and for
-    /// swing eighths a number no older version knows, which then opens the take on quarters.
+    /// swing eighths and the mixed grid numbers no older version knows, which then opens the take on quarters.
     public enum Resolution: Int, Codable, CaseIterable, Sendable {
         case quarters = 1
         case eighths = 2
@@ -82,8 +82,16 @@ public struct TimingReview: Equatable, Sendable {
         case swing = 20
         case triplets = 3
         case sixteenths = 4
+        /// Everything in turn, from quarters to sixteenths, straight, swung or in triplets: found beat by beat.
+        case mixed = 40
 
-        public var pointsPerBeat: Int { self == .swing ? 2 : rawValue }
+        public var pointsPerBeat: Int {
+            switch self {
+            case .swing: return 2
+            case .mixed: return 4
+            default: return rawValue
+            }
+        }
 
         /// The grid's name, for choosing it.
         public var name: String {
@@ -93,6 +101,7 @@ public struct TimingReview: Equatable, Sendable {
             case .swing: return tr("Swing eighths")
             case .triplets: return tr("Triplets")
             case .sixteenths: return tr("Sixteenths")
+            case .mixed: return tr("Mixed")
             }
         }
 
@@ -104,6 +113,7 @@ public struct TimingReview: Equatable, Sendable {
             case .swing: return tr("%d notes on swing eighths", count)
             case .triplets: return tr("%d notes on triplets", count)
             case .sixteenths: return tr("%d notes on sixteenths", count)
+            case .mixed: return tr("%d notes, mixed", count)
             }
         }
     }
@@ -137,6 +147,8 @@ public struct TimingReview: Equatable, Sendable {
         case delayInTheSound
         /// Many of the counted notes are strums, or sound like it in a strongly driven sound.
         case strums
+        /// On the mixed grid: many beats could be swung as well as straight.
+        case unclearBeats
 
         public var text: String {
             switch self {
@@ -144,6 +156,8 @@ public struct TimingReview: Equatable, Sendable {
                 return tr("Delay in the sound: echoes may count as notes. For exact practice choose a dry sound.")
             case .strums:
                 return tr("Strums count by their middle, which is only known to about 3 ms.")
+            case .unclearBeats:
+                return tr("Some notes between the beats fit shuffle and sixteenths alike. They do not count.")
             }
         }
     }
@@ -151,7 +165,7 @@ public struct TimingReview: Equatable, Sendable {
     /// The counted onsets of one kind of grid point, with their own placement and spread.
     public struct Part: Equatable, Sendable {
         public enum Kind: Equatable, Sendable {
-            /// The beats of a take on swing eighths.
+            /// The beats of a take on swing eighths or the mixed grid.
             case beats
             /// The eighths between them, against the player's own swing.
             case ands
@@ -159,6 +173,9 @@ public struct TimingReview: Equatable, Sendable {
             case beatsWithClick
             /// The beats it left out.
             case beatsWithoutClick
+            /// On the mixed grid what lies between the beats: straight eighths, the second and fourth sixteenths, swung
+            /// eighths against the player's own swing, and the second and third notes of triplets.
+            case eighths, sixteenths, swungEighths, triplets
         }
 
         public var kind: Kind
@@ -173,18 +190,24 @@ public struct TimingReview: Equatable, Sendable {
             case .ands: return tr("Ands %+.1f ms, spread %.1f", placement * 1000, spread * 1000)
             case .beatsWithClick: return tr("Beats with click %+.1f ms, spread %.1f", placement * 1000, spread * 1000)
             case .beatsWithoutClick: return tr("without click %+.1f ms, spread %.1f", placement * 1000, spread * 1000)
+            case .eighths: return tr("Eighths %+.1f ms, spread %.1f", placement * 1000, spread * 1000)
+            case .sixteenths: return tr("Sixteenths %+.1f ms, spread %.1f", placement * 1000, spread * 1000)
+            case .swungEighths: return tr("Swing eighths %+.1f ms, spread %.1f", placement * 1000, spread * 1000)
+            case .triplets: return tr("Triplets %+.1f ms, spread %.1f", placement * 1000, spread * 1000)
             }
         }
     }
 
     public var resolution: Resolution
     /// How far into the beat the player put the eighths between the beats, on swing eighths: 0.5 is straight, 0.67
-    /// are triplets. Nil on every other grid.
+    /// are triplets. On the mixed grid that of its swung beats, nil without enough of them. Nil on every other grid.
     public var swing: Double?
+    /// How each beat was divided, on the mixed grid.
+    public var feels = BeatFeels()
     /// The click sounded only on every second beat of a bar, 2 and 4 in 4/4.
     public var backbeatOnly = false
-    /// Beats and ands apart on swing eighths, beats with and without click apart after a click on 2 and 4. Empty
-    /// otherwise.
+    /// Beats and ands apart on swing eighths, beats and each kind of note between them apart on the mixed grid, beats with
+    /// and without click apart after a click on 2 and 4. Empty otherwise.
     public var parts: [Part] = []
     public var onsets: [Onset]
     /// The mean offset of the counted onsets.
@@ -198,7 +221,7 @@ public struct TimingReview: Equatable, Sendable {
     /// Every bar of the take, each with its own placement and spread.
     public var bars: [Bar]
 
-    /// What the status line adds for swing eighths and a click on 2 and 4: "Swing 60 % · Beats …". Nil without.
+    /// What the status line adds for swing eighths, the mixed grid and a click on 2 and 4: "Swing 60 % · Beats …". Nil without.
     public var details: String? {
         let texts = [swing.map { tr("Swing %d %%", Int(($0 * 100).rounded())) }].compactMap { $0 } + parts.map(\.text)
         return texts.isEmpty ? nil : texts.joined(separator: " · ")
@@ -262,6 +285,14 @@ public struct TimingReview: Equatable, Sendable {
             points.swing = own
             swing = own
         }
+        var isOftenUnclear = false
+        if resolution == .mixed {
+            let mixture = mixture(of: notes, on: grid)
+            guard !mixture.isTooClose else { return .noReview(.feelsTooClose) }
+            points.use(mixture)
+            swing = mixture.swing
+            isOftenUnclear = mixture.isOftenUnclear
+        }
         let onsets = match(notes, to: points)
         let offsets = onsets.filter(\.isCounted).compactMap(\.offset)
         guard offsets.count >= minimumCounted, let numbers = Numbers(offsets) else { return .noReview(.tooFewOnsets) }
@@ -269,10 +300,11 @@ public struct TimingReview: Equatable, Sendable {
             return .noReview(.notesRunTogether)
         }
         guard !isCutOff(notes, onsets: onsets, by: points) else { return .noReview(.notesOffTheGrid) }
-        return .review(TimingReview(resolution: resolution, swing: swing, backbeatOnly: stamp.backbeatOnly,
+        return .review(TimingReview(resolution: resolution, swing: swing, feels: points.feels, backbeatOnly: stamp.backbeatOnly,
                                     parts: parts(of: onsets, on: points, backbeatOnly: stamp.backbeatOnly), onsets: onsets, placement: numbers.placement,
                                     spread: numbers.spread, counted: offsets.count,
-                                    hints: hints(soundHasDelay: soundHasDelay, notes: notes, onsets: onsets), accuracy: accuracy,
+                                    hints: hints(soundHasDelay: soundHasDelay, notes: notes, onsets: onsets)
+                                        + (isOftenUnclear ? [.unclearBeats] : []), accuracy: accuracy,
                                     bars: bars(of: onsets, on: points, takeSpread: numbers.spread)))
     }
 
@@ -303,7 +335,7 @@ public struct TimingReview: Equatable, Sendable {
         var onsets = notes.enumerated().map { index, note -> Onset in
             let point = points.nearest(to: note.time)
             let offset = note.time - points.time(of: point)
-            guard points.range.contains(point), abs(offset) <= reach else {
+            guard points.range.contains(point), abs(offset - points.lead) <= reach else {
                 return Onset(time: note.time, gridPoint: nil, offset: nil, status: .outsideWindows)
             }
             windows[point, default: []].append(index)
@@ -314,7 +346,7 @@ public struct TimingReview: Equatable, Sendable {
             let louder = clear.filter { notes[$0].isLouder }
             // A faint note may be in the wrong place. It never counts, nor does a softer sound beside it in its stead.
             let first = louder.first { !notes[$0].isFaint } ?? (louder.isEmpty ? clear.first : louder.first)
-            func distance(_ index: Int) -> Double { abs(onsets[index].offset ?? .infinity) }
+            func distance(_ index: Int) -> Double { abs((onsets[index].offset ?? .infinity) - points.lead) }
             let closer = first.flatMap { first in
                 distance(first) <= points.shortestSpacing * farAhead ? nil
                     : louder.first { $0 > first && distance($0) < distance(first) / 2 }
@@ -355,8 +387,8 @@ public struct TimingReview: Equatable, Sendable {
         }
         let typical = loudness.isEmpty ? 0 : loudness.sorted()[loudness.count / 2]
         let missed = (first...last).filter { point in
-            guard !played.contains(point) else { return false }
-            let time = points.time(of: point)
+            guard !played.contains(point), points.has(point) else { return false }
+            let time = points.time(of: point) + points.lead
             return hearing.loudestNew(from: time - reach, to: time + reach) >= typical / 2
         }.count
         return Double(faint + missed) / Double(played.count + missed)
@@ -371,14 +403,14 @@ public struct TimingReview: Equatable, Sendable {
         let spacing = points.shortestSpacing
         var inside = (early: 0, late: 0), outside = (early: 0, late: 0), counted = 0
         for (note, onset) in zip(notes, onsets) {
-            if let offset = onset.offset {
+            if let offset = onset.offset.map({ $0 - points.lead }) {
                 guard onset.isCounted else { continue }
                 counted += 1
                 if offset > spacing * innerEdge { inside.late += 1 }
                 if offset < -spacing * innerEdge { inside.early += 1 }
             } else if note.isClear {
                 let point = points.nearest(to: note.time)
-                let offset = note.time - points.time(of: point)
+                let offset = note.time - points.time(of: point) - points.lead
                 guard points.range.contains(point), abs(offset) < spacing * outerEdge else { continue }
                 if offset > 0 { outside.late += 1 } else { outside.early += 1 }
             }
@@ -430,19 +462,21 @@ public struct TimingReview: Equatable, Sendable {
     /// The fewest beats with an eighth between them a swing rests on.
     static let minimumSwungBeats = 6
 
-    /// Beats and ands apart on swing eighths; after a click on 2 and 4 the beats with click apart from those without.
+    /// Beats and ands apart on swing eighths, and on the mixed grid what lies between the beats by its kind; after a click
+    /// on 2 and 4 the beats with click apart from those without.
     static func parts(of onsets: [Onset], on points: GridPoints, backbeatOnly: Bool) -> [Part] {
         let backbeatOnly = backbeatOnly && MetronomeSettings.hasBackbeat(beatsPerBar: points.grid.beatsPerBar)
-        let isSwing = points.resolution == .swing
-        guard backbeatOnly || isSwing else { return [] }
+        let isSwing = points.resolution == .swing, isMixed = points.resolution == .mixed
+        guard backbeatOnly || isSwing || isMixed else { return [] }
         var offsets: [(kind: Part.Kind, values: [Double])] = backbeatOnly ? [(.beatsWithClick, []), (.beatsWithoutClick, [])]
             : [(.beats, [])]
         if isSwing { offsets.append((.ands, [])) }
+        if isMixed { offsets += [.eighths, .sixteenths, .swungEighths, .triplets].map { ($0, []) } }
         for onset in onsets where onset.isCounted {
             guard let point = onset.gridPoint, let offset = onset.offset else { continue }
             let kind: Part.Kind
             if point % points.pointsPerBeat != 0 {
-                kind = .ands
+                kind = isMixed ? points.kind(of: point) : .ands
             } else if backbeatOnly {
                 kind = points.hasClick(point, backbeatOnly: true) ? .beatsWithClick : .beatsWithoutClick
             } else {
@@ -476,15 +510,22 @@ public struct TimingReview: Equatable, Sendable {
 }
 
 /// The grid points of a take's bars on one grid, numbered from the first beat of its bars, 0 on: those that lie in
-/// the file, and for bars recorded again only those of the bars recorded, not of what rings out after them.
+/// the file, and for bars recorded again only those of the bars recorded, not of what rings out after them. On the
+/// mixed grid every beat has four numbers, and its feel says which of them are grid points and where they lie.
 struct GridPoints: Equatable {
     let grid: BeatGrid
     let resolution: TimingReview.Resolution
     let pointsPerBeat: Int
-    /// The time from one grid point to the next, on swing eighths in the mean.
+    /// The time from one grid point to the next, on swing eighths in the mean, on the mixed grid between sixteenths.
     let spacing: Double
-    /// How far into the beat the eighths between the beats lie. Only swing eighths move them from the middle.
+    /// How far into the beat the eighths between the beats lie. Only swing eighths and the swung beats of the mixed grid
+    /// move them from the middle.
     var swing = 0.5
+    /// How each beat is divided on the mixed grid.
+    private(set) var feels = TimingReview.BeatFeels()
+    /// Where the middle of the catch windows lies from the grid points: on the mixed grid where the player's own beats lie,
+    /// otherwise on them. Offsets count from the click all the same.
+    private(set) var lead = 0.0
     /// The numbers of the take's grid points; empty when none lies in the file.
     let range: Range<Int>
 
@@ -500,13 +541,52 @@ struct GridPoints: Equatable {
 
     var pointsPerBar: Int { grid.beatsPerBar * pointsPerBeat }
 
-    /// The time between the two closest grid points.
+    /// Takes over what was found out about the beats of the mixed grid.
+    mutating func use(_ mixture: TimingReview.Mixture) {
+        use(mixture.feels, swing: mixture.swing)
+        lead = mixture.lead
+    }
+
+    mutating func use(_ feels: TimingReview.BeatFeels, swing: Double?) {
+        self.feels = feels
+        if let swing { self.swing = swing }
+    }
+
+    /// The beat of a number, and its place among the numbers of that beat.
+    private func split(_ point: Int) -> (beat: Int, step: Int) {
+        let beat = Int((Double(point) / Double(pointsPerBeat)).rounded(.down))
+        return (beat, point - beat * pointsPerBeat)
+    }
+
+    /// Whether a number is a grid point. Only on the mixed grid some are not.
+    func has(_ point: Int) -> Bool {
+        guard resolution == .mixed else { return true }
+        let (beat, step) = split(point)
+        return feels[beat].places(swing: swing)[step] != nil
+    }
+
+    /// What kind of note belongs to a grid point between the beats of the mixed grid.
+    func kind(of point: Int) -> TimingReview.Part.Kind {
+        let (beat, step) = split(point)
+        switch feels[beat] {
+        case .swung: return .swungEighths
+        case .triplet: return .triplets
+        case .straight, .unclear: return step == 2 ? .eighths : .sixteenths
+        }
+    }
+
+    /// The time between the two closest grid points, on the mixed grid a sixteenth in every beat.
     var shortestSpacing: Double {
         resolution == .swing ? grid.secondsPerBeat * min(swing, 1 - swing) : spacing
     }
 
     func time(of point: Int) -> Double {
         let time = grid.offset + Double(point) * spacing
+        if resolution == .mixed {
+            let (beat, step) = split(point)
+            guard let place = feels[beat].places(swing: swing)[step] else { return time }
+            return grid.offset + (Double(beat) + place) * grid.secondsPerBeat
+        }
         guard resolution == .swing, point % 2 != 0 else { return time }
         return time + (swing - 0.5) * grid.secondsPerBeat
     }
@@ -520,6 +600,11 @@ struct GridPoints: Equatable {
 
     /// The grid point nearest to a moment of the file, whether the take has it or not.
     func nearest(to time: Double) -> Int {
+        if resolution == .mixed {
+            let time = time - lead
+            let beat = Int(((time - grid.offset) / grid.secondsPerBeat).rounded(.down)) * pointsPerBeat
+            return (beat...beat + pointsPerBeat).filter(has).min { abs(time - self.time(of: $0)) < abs(time - self.time(of: $1)) } ?? beat
+        }
         let even = Int(((time - grid.offset) / spacing).rounded())
         guard resolution == .swing else { return even }
         return (even - 1...even + 1).min { abs(time - self.time(of: $0)) < abs(time - self.time(of: $1)) } ?? even
@@ -550,6 +635,8 @@ public enum NoReviewReason: Hashable, Sendable {
     case accuracyNotGoodEnough
     /// On swing eighths: too few beats with an eighth between them to tell how far the player swings.
     case tooFewSwungBeats
+    /// On the mixed grid: too fast or too uneven to tell shuffle, triplets and sixteenths apart.
+    case feelsTooClose
     /// Fewer clear notes on the grid points than a placement and a spread can rest on.
     case tooFewOnsets
     /// Too many notes hardly stand out from the sound before them to tell where they are.
@@ -574,6 +661,8 @@ public enum NoReviewReason: Hashable, Sendable {
         case .notesOffTheGrid:
             return tr("No timing review: the notes lie too far from the grid. Choose another grid.")
         case .tooFewSwungBeats: return tr("No timing review: too few beats with an eighth between them to measure the swing.")
+        case .feelsTooClose:
+            return tr("No timing review: too fast or too uneven to tell shuffle from sixteenths. Choose the grid you play.")
         }
     }
 }

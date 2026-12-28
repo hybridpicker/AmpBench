@@ -162,6 +162,10 @@ extension German {
         "No timing review: too few clear notes.": "Keine Timing-Auswertung: zu wenige klare Töne.",
         "No timing review: too few beats with an eighth between them to measure the swing.":
             "Keine Timing-Auswertung: zu wenige Schläge mit einer Achtel dazwischen, um den Swing zu messen.",
+        "No timing review: too fast or too uneven to tell shuffle from sixteenths. Choose the grid you play.":
+            "Keine Timing-Auswertung: zu schnell oder zu ungleichmäßig, um Shuffle und Sechzehntel zu unterscheiden. Bitte das Raster wählen, das du spielst.",
+        "Some notes between the beats fit shuffle and sixteenths alike. They do not count.":
+            "Manche Töne zwischen den Schlägen passen zu Shuffle und Sechzehnteln gleich gut. Sie zählen nicht.",
         "Swing %d %%": "Swing %d %%",
         "Strums count by their middle, which is only known to about 3 ms.":
             "Akkordschläge zählen in ihrer Mitte, und die ist nur auf etwa 3 ms bekannt.",
@@ -193,6 +197,12 @@ extension German {
         "Ands %+.1f ms, spread %.1f": "„und“ %+.1f ms, Streuung %.1f",
         "Beats with click %+.1f ms, spread %.1f": "Schläge mit Klick %+.1f ms, Streuung %.1f",
         "without click %+.1f ms, spread %.1f": "ohne Klick %+.1f ms, Streuung %.1f",
+        "Eighths %+.1f ms, spread %.1f": "Achtel %+.1f ms, Streuung %.1f",
+        "Sixteenths %+.1f ms, spread %.1f": "Sechzehntel %+.1f ms, Streuung %.1f",
+        "Swing eighths %+.1f ms, spread %.1f": "Swing-Achtel %+.1f ms, Streuung %.1f",
+        "Triplets %+.1f ms, spread %.1f": "Triolen %+.1f ms, Streuung %.1f",
+        "Mixed": "Gemischt",
+        "%d notes, mixed": "%d Töne, gemischt",
         "Quarters": "Viertel",
         "Eighths": "Achtel",
         "Swing eighths": "Swing-Achtel",

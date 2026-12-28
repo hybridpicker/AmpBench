@@ -1441,6 +1441,15 @@ final class UISelfTest {
             await snapshot("timing-band-swing-\(suffix)")
         }
         NSApp.appearance = NSAppearance(named: .darkAqua)
+        // The same take on the mixed grid: every beat is found to be swung.
+        model.setTimingGrid(.mixed)
+        check(await waitUntil(timeout: 10) { model.timingOutcome?.review?.resolution == .mixed }, "the mixed grid gets a review",
+              detail: "\(String(describing: model.timingOutcome))")
+        guard let mixed = model.timingOutcome?.review else { return }
+        check(abs((mixed.swing ?? 0) - 0.62) < 0.015, "the mixed grid finds the swing", detail: "\(mixed.swing ?? 0)")
+        check(mixed.parts.map(\.kind) == [.beatsWithClick, .beatsWithoutClick, .swungEighths], "and nothing but shuffle",
+              detail: "\(mixed.parts)")
+        await snapshot("timing-band-mixed-dark")
     }
 
     /// The calibration on test devices whose click output leads nowhere: it asks for its set-up, says that it heard
@@ -1609,6 +1618,8 @@ final class UISelfTest {
             await snapshot("live-smallest-dark")
             live.choose(.swing)
             await snapshot("live-smallest-swing-dark")
+            live.choose(.mixed)
+            await snapshot("live-smallest-mixed-dark")
             live.choose(.quarters)
             window.setFrame(frame, display: true)
         }

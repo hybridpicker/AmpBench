@@ -883,7 +883,7 @@ private struct TimingBandCanvas: View, Equatable {
         context.fill(barLines, with: .color(Theme.desk.gridBar.color))
     }
 
-    /// The click line of every grid point; those the click did not sound on while recording are drawn fainter: the grid
+    /// The click line of every grid point, none in a cell without one; those the click did not sound on while recording are drawn fainter: the grid
     /// points between the beats, and the beats left out by a click on 2 and 4. Thin lines part the cells of a bar.
     private func drawClickLines(in context: inout GraphicsContext, top: Double, height: Double) {
         var cellEdges = Path()
@@ -893,6 +893,7 @@ private struct TimingBandCanvas: View, Equatable {
             if index > 0, band.points[index - 1].bar == point.bar {
                 cellEdges.addRect(CGRect(x: Double(index) * band.cellWidth, y: top, width: 1, height: height))
             }
+            if !point.isOnGrid { continue }
             if !point.hasClick {
                 betweenLines.addRect(CGRect(x: point.x - 0.5, y: top, width: 1, height: height))
             } else {

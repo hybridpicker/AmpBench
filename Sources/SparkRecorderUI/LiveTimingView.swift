@@ -114,7 +114,7 @@ struct LiveTimingView: View {
                     .foregroundStyle(Theme.device.amberDim)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                if timing.resolution == .swing {
+                if timing.resolution == .swing || timing.resolution == .mixed && swing != nil {
                     HStack(alignment: .firstTextBaseline) {
                         Text(tr("Swing"))
                             .foregroundStyle(Theme.device.amberDim)
@@ -158,6 +158,9 @@ struct LiveTimingView: View {
     private var playing: String {
         let reading = timing.reading
         if reading.silence < 0, reading.notes.isEmpty { return tr("Count-in: play from the next “1” on.") }
+        if reading.areFeelsTooClose {
+            return tr("Too fast or too uneven to tell shuffle from sixteenths: only the beats count.")
+        }
         if reading.isOffTheGrid {
             return tr("Many notes lie between the grid points. Is “%@” what you play?", timing.resolution.name)
         }
@@ -165,7 +168,7 @@ struct LiveTimingView: View {
             return reading.notes.isEmpty ? tr("No note heard yet. Is the guitar's volume up?") : tr("Play on, or stop for the result.")
         }
         if reading.tendency == nil { return tr("Your tendency shows after %d notes.", LiveTiming.fewest) }
-        if timing.resolution == .swing, reading.swing == nil {
+        if reading.isFindingSwing {
             return tr("Finding your swing: so far the beats count.")
         }
         return tr("Left is behind the click, right is ahead of it, green is on it.")
@@ -214,9 +217,10 @@ struct LiveTimingView: View {
             EngravedDivider()
             module(tr("What you play")) {
                 SegmentTabs(tr("Grid"), selection: Binding(get: { timing.resolution }, set: { timing.choose($0) }),
-                            options: [(.quarters, "♩"), (.eighths, "♪♪"), (.swing, tr("Swing")), (.triplets, "3"), (.sixteenths, "16")])
+                            options: [(.quarters, "♩"), (.eighths, "♪♪"), (.swing, tr("Swing")), (.triplets, "3"), (.sixteenths, "16"),
+                                      (.mixed, tr("Mix"))])
                     .fixedSize()
-                    .help(tr("Quarters, eighths, swing eighths, triplets or sixteenths: the notes are matched to these"))
+                    .help(tr("Quarters, eighths, swing eighths, triplets or sixteenths: the notes are matched to these. Mix takes them all in turn, straight and shuffle, and finds out beat by beat what you play."))
                 HStack(spacing: 8) {
                     DevicePopup(tr("Time signature"), selection: Binding(get: { model.metronome.beatsPerBar },
                                                                          set: { value in model.updateMetronome { $0.beatsPerBar = value } }),

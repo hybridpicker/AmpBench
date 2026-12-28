@@ -113,6 +113,33 @@ final class LiveTimingTests: XCTestCase {
         XCTAssertEqual(reading.placement ?? 9, 0, accuracy: 0.001)
     }
 
+    func testStraightAndShuffleInTurnAllCountOnTheMixedGrid() throws {
+        let grid = grid(bpm: 80)
+        // Two bars of eighths and sixteenths, then three of shuffle.
+        let straight: [[Double]] = [[0, 0.5], [0, 0.25, 0.5, 0.75], [0], [0, 0.5, 0.75]]
+        var places: [Double] = []
+        for beat in 0..<20 {
+            for place in beat < 8 ? straight[beat % 4] : [0, 0.63] { places.append(Double(beat) + place) }
+        }
+        let times = places.map { grid.offset + $0 * grid.secondsPerBeat + 0.012 }
+        let samples = sound(times, seconds: times.last! + 0.8)
+        var live = LiveTiming(sampleRate: rate, grid: grid, resolution: .mixed)
+        var wasFinding = false
+        let reading = run(&live, samples) { _, reading in
+            wasFinding = wasFinding || reading.isFindingSwing
+            XCTAssertFalse(reading.isOffTheGrid)
+            // Whatever is known so far, no note is put in a wrong place.
+            for note in reading.notes { XCTAssertEqual(note.offset, 0.012, accuracy: 0.006) }
+        }
+        XCTAssertTrue(wasFinding, "the first swung beats wait for the swing")
+        XCTAssertEqual(reading.swing ?? 0, 0.63, accuracy: 0.005)
+        let review = try XCTUnwrap(live.review(stamp: stamp).review)
+        XCTAssertEqual(review.counted, times.count)
+        XCTAssertEqual(review.placement, 0.012, accuracy: 0.001)
+        XCTAssertLessThan(review.spread, 0.002)
+        XCTAssertTrue(live.use(.sixteenths).isOffTheGrid, "on sixteenths the shuffle lies between the points")
+    }
+
     func testNotesBetweenTheGridPointsAreNoticedAndAnotherGridTakesThem() {
         let grid = grid(bpm: 80)
         let times = (0..<20).map { grid.offset + Double($0) * 0.375 }

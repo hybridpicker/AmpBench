@@ -23,7 +23,7 @@ in one PipeWire client, the Linux form of `Sources/CSparkRT` (`clock.c`, `click.
 the Python ports of SparkCore and SparkControl. Linux lacks since 2026-12-26: the click on 2 and 4 alone
 (`spark_click_set_backbeat_from_beat` in `click.c` has no counterpart in `ampbench-rt.c`, and no caller there would use
 it), `NoteDetector` with strums by their middle (`timing_review.py` still ports `OnsetDetector` and counts a chord by
-its first string), swing eighths, the calibration through the microphone (`MicCalibration`, `MicCalibrator`), and live timing
+its first string), swing eighths, the mixed grid, the calibration through the microphone (`MicCalibration`, `MicCalibrator`), and live timing
 (`LiveTiming`, the area Timing).
 `fake_rt.py` speaks the protocol of `ampbench-rt` for the tests. Without PipeWire on
 the Mac, the helper is tried in a Podman container with PipeWire and a `pw-loopback` as the cable

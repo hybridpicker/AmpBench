@@ -18,6 +18,7 @@ extension German {
         "Live timing": "Live-Timing",
         "Many notes lie between the grid points. Is “%@” what you play?":
             "Viele Töne liegen zwischen den Rasterpunkten. Spielst du wirklich „%@“?",
+        "Mix": "Mix",
         "No Spark connected. Connect it over USB: AmpBench hears the guitar there.":
             "Kein Spark verbunden. Verbinde ihn über USB: Dort hört AmpBench die Gitarre.",
         "No note heard yet. Is the guitar's volume up?": "Noch kein Ton zu hören. Ist die Gitarre aufgedreht?",
@@ -25,8 +26,8 @@ extension German {
         "Only on 2 and 4": "Nur auf 2 und 4",
         "Opening the amp and the click …": "Amp und Klick werden geöffnet …",
         "Play on, or stop for the result.": "Spiel weiter oder stopp für das Ergebnis.",
-        "Quarters, eighths, swing eighths, triplets or sixteenths: the notes are matched to these":
-            "Viertel, Achtel, Swing-Achtel, Triolen oder Sechzehntel: Diesen werden die Töne zugeordnet",
+        "Quarters, eighths, swing eighths, triplets or sixteenths: the notes are matched to these. Mix takes them all in turn, straight and shuffle, and finds out beat by beat what you play.":
+            "Viertel, Achtel, Swing-Achtel, Triolen oder Sechzehntel: Diesen werden die Töne zugeordnet. Mix nimmt alle im Wechsel, gerade und Shuffle, und erkennt Schlag für Schlag, was du spielst.",
         "Ready. %@.": "Bereit. %@.",
         "Set up …": "Einrichten …",
         "Start live timing": "Live-Timing starten",
@@ -47,6 +48,8 @@ extension German {
         "The tendency of your last notes, not every single one: a single note counts by its start, a chord by the middle of its strum. Nothing is recorded; R records a take as everywhere.":
             "Die Tendenz deiner letzten Töne, nicht jeder einzelne: Ein Einzelton zählt mit seinem Beginn, ein Akkord mit der Mitte des Anschlags. Aufgenommen wird nichts; R nimmt wie überall einen Take auf.",
         "Timing area": "Bereich Timing",
+        "Too fast or too uneven to tell shuffle from sixteenths: only the beats count.":
+            "Zu schnell oder zu ungleichmäßig, um Shuffle und Sechzehntel zu unterscheiden: Es zählen nur die Schläge.",
         "Variation": "Schwankung",
         "What you play": "Was du spielst",
         "Without": "Ohne",

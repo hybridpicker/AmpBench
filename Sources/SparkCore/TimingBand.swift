@@ -16,6 +16,10 @@ public struct TimingBand: Equatable, Sendable {
         public var step: Int
         public var x: Double
 
+        /// False for a cell without a click line: on the mixed grid a beat in triplets or swung eighths has fewer grid points
+        /// than one in sixteenths, but takes as much room.
+        public var isOnGrid = true
+
         /// The beat number drawn above it: on a beat its number, nil between the beats.
         public var number: Int? { step == 0 ? beat : nil }
 
@@ -63,7 +67,7 @@ public struct TimingBand: Equatable, Sendable {
         self.width = width
         resolution = review.resolution
         var take = GridPoints(grid: grid, resolution: review.resolution)
-        if let swing = review.swing { take.swing = swing }
+        take.use(review.feels, swing: review.swing)
         let firstPoint = take.first(ofBar: bars.lowerBound)
         let pointsPerBeat = take.pointsPerBeat
         let pointsPerBar = take.pointsPerBar
@@ -74,6 +78,7 @@ public struct TimingBand: Equatable, Sendable {
             let inBar = index % pointsPerBar
             return GridPoint(bar: bars.lowerBound + index / pointsPerBar, beat: inBar / pointsPerBeat + 1,
                              step: inBar % pointsPerBeat, x: (Double(index) + 0.5) * cellWidth,
+                             isOnGrid: take.has(firstPoint + index),
                              hasClick: take.hasClick(firstPoint + index, backbeatOnly: review.backbeatOnly))
         }
         barSpans = bars.enumerated().map { index, bar in
@@ -151,18 +156,25 @@ public struct TimingBand: Equatable, Sendable {
     /// offset, as "Bars 1–2: bar 1 beat 2 +18 ms, bar 1 beat 2 and -7 ms".
     public var spoken: String {
         let shown = bars.count == 1 ? tr("Bar %d", bars.lowerBound) : tr("Bars %d–%d", bars.lowerBound, bars.upperBound)
-        let notes = strokes.compactMap { stroke in stroke.label.map { place(of: points[stroke.point], offset: $0) } }
+        let notes = strokes.compactMap { stroke in stroke.label.map { place(of: stroke.point, offset: $0) } }
         guard !notes.isEmpty else { return tr("%@, no counted notes", shown) }
         return tr("%@: %@", shown, notes.joined(separator: ", "))
     }
 
     /// A note's place and offset, as "bar 1 beat 2 and +18 ms".
-    private func place(of point: GridPoint, offset: String) -> String {
+    private func place(of index: Int, offset: String) -> String {
+        let point = points[index], number = firstPoint + index
         guard point.step > 0 else { return tr("bar %d beat %d %@", point.bar, point.beat, offset) }
         switch resolution {
         case .quarters, .eighths, .swing: return tr("bar %d beat %d and %@", point.bar, point.beat, offset)
         case .triplets: return tr("bar %d beat %d triplet %d %@", point.bar, point.beat, point.step + 1, offset)
         case .sixteenths: return tr("bar %d beat %d sixteenth %d %@", point.bar, point.beat, point.step + 1, offset)
+        case .mixed:
+            switch take.kind(of: number) {
+            case .triplets: return tr("bar %d beat %d triplet %d %@", point.bar, point.beat, point.step + 1, offset)
+            case .sixteenths: return tr("bar %d beat %d sixteenth %d %@", point.bar, point.beat, point.step + 1, offset)
+            default: return tr("bar %d beat %d and %@", point.bar, point.beat, offset)
+            }
         }
     }
 

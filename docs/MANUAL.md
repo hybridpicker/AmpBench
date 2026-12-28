@@ -279,7 +279,8 @@ gone when the calibration ends. Only the results are kept: a few numbers.
 The area Timing (`⇧⌘5`) is for practising: a click, your guitar, and where you tend to lie against it while you play.
 Everything it needs is on one page.
 
-1. Choose the tempo and what you play: quarters, eighths, swing eighths, triplets or sixteenths. "Only on 2 and 4"
+1. Choose the tempo and what you play: quarters, eighths, swing eighths, triplets, sixteenths, or "Mix" for all of them in
+   turn, straight and shuffle (see "Mixed" below). "Only on 2 and 4"
    thins the click out.
 2. `Space`, or the key "Start". If the calibration of this session is missing, the key says "Calibrate and start": eight
    clicks for the microphone in the same tempo, then it goes on by itself. "Without" starts on the measurement with the cable instead, if
@@ -311,7 +312,7 @@ Below the bar controls, the line "Timing" shows for the take in focus where its 
 placement (the average offset, positive is later than the click) and the spread (how tightly the notes lie around
 it), in milliseconds, on the chosen grid. A single note counts from its start, a strummed chord by the middle of the
 strum, the moment you hear as its beat: a slow strum begun a little early is on time. It belongs to a grid point only
-within 35 % of the grid spacing to either side, and only the first clear note there counts, so delay echoes and notes
+within 35 % of the grid spacing to either side (on the mixed grid around where you usually lie against the click), and only the first clear note there counts, so delay echoes and notes
 between the grid points do not. Next to placement and spread the line shows the accuracy, such as "±1.1 ms": half the
 spread of the latency measurement plus 0.5 ms for finding the notes, or the accuracy of the calibration. Notes too
 faint, too slow in their attack or too much drowned by the note before to place exactly, and touches that only damp the
@@ -328,7 +329,8 @@ Where a number could be wrong there is none, and the line says why:
 - the notes run into each other: full chords in sixteenths, or chords with a strongly driven sound, cannot be told apart
   well enough;
 - the notes lie too far from the grid, such as eighths swung like triplets on straight eighths: choose another grid;
-- on swing eighths, too few beats with an eighth between them.
+- on swing eighths, too few beats with an eighth between them;
+- on the mixed grid, played too fast or too unevenly to tell shuffle from sixteenths: choose the grid you play.
 
 The measurement with the cable leaves out the way through the air. Sitting 1.5 m from a speaker that plays the click, you hear it
 about 4 ms late, so playing exactly on what you hear shows a placement of about +4 ms. On headphones there is no
@@ -357,7 +359,7 @@ chosen with the bar steppers. "Fold" on the "Timing" line folds it away, and it 
 "Unfold".
 
 The popup "Grid" on the "Timing" line chooses what the notes are matched to: quarters, eighths, swing eighths,
-triplets or sixteenths, and the review and the band change at once. A take opens on quarters, the beats the click plays while
+triplets, sixteenths or mixed, and the review and the band change at once. A take opens on quarters, the beats the click plays while
 recording, whatever the metronome's pattern. A grid chosen for a take that belongs to a piece is kept by the piece
 and used for all its takes; a take without a piece keeps it for itself. On eighths a late eighth still counts
 late on its own point, never early on the next beat. In the band the grid points between the beats stand fainter
@@ -368,6 +370,18 @@ over the whole take. The second line shows it as "Swing 60 %": 50 % is straight,
 play, never an error; the offsets of the "ands" are measured from that place, so their spread shows how evenly you swing.
 Beats and "ands" are listed apart. The measure needs at least six beats with their "and".
 
+**Mixed.** For playing that does not keep to one note value: quarters, eighths, sixteenths, triplets and shuffle in one
+take, or in live timing with "Mix". AmpBench finds out beat by beat whether you play straight, swung or in triplets, and
+matches each note to the grid of its beat. The second line lists beats, eighths, sixteenths, swing eighths and triplets
+apart, so you see which of them wobbles, and the swing of the shuffle once six swung beats are there. In the band every
+beat shows the click lines of its own grid.
+
+A single note between two beats can be a swung eighth as well as a sixteenth: at 100 BPM only 50 ms lie between them. So
+the beats around it help decide, and where both fit about equally the note is shown but not counted; when that
+happens often, the line says so. The slower and the steadier you play, the surer it is. A swing between 56 and 72 % counts as
+shuffle here; a lighter one is taken for late eighths, a harder one for sixteenths. If you play only one note value, its own
+grid is always the surer choice. Sixteenths that are swung themselves are not told apart yet.
+
 **Click on 2 and 4.** For a take recorded that way the second line lists the beats with the click apart from those
 without, so you see whether 1 and 3 hold on their own. In the band the lines of silent beats are fainter.
 
@@ -375,7 +389,7 @@ without, so you see whether 1 and 3 hold on their own. In the band the lines of 
 
 The Linux app has the same click, bars, measurement and timing review, with these differences:
 
-- No calibration with the microphone, no click on 2 and 4 alone and no swing eighths yet. A chord still counts by its first
+- No calibration with the microphone, no click on 2 and 4 alone, no swing eighths and no mixed grid yet. A chord still counts by its first
   string there, not by the middle of the strum.
 - The click settings sit in the deck's module "Click": on or off with `N`, tempo, time signature, Tap (`T`) and the
   count-in; behind "⋯" volume, click output, "Compensation" (the amp's part by hand) and "Measure latency with a

@@ -40,15 +40,15 @@ The moment a played note counts: a single note its start, a strummed chord the m
 _Avoid_: Transient, hit, peak
 
 **Grid point**:
-A beat or subdivision of the bars (quarter, eighth, swing eighth, sixteenth or triplet) that an onset is matched to. An onset belongs to it only within its catch window, and only the first clear onset in that window counts, so echoes do not.
+A beat or subdivision of the bars (quarter, eighth, swing eighth, sixteenth or triplet; on the mixed grid by the feel of each beat) that an onset is matched to. An onset belongs to it only within its catch window, and only the first clear onset in that window counts, so echoes do not.
 _Avoid_: Tick, slot
 
 **Grid resolution**:
-Which grid points a timing review matches onsets to: quarters, eighths, swing eighths, triplets or sixteenths. It starts at quarters, the beats the click plays, and a piece keeps the one chosen for it.
+Which grid points a timing review matches onsets to: quarters, eighths, swing eighths, triplets, sixteenths or mixed. It starts at quarters, the beats the click plays, and a piece keeps the one chosen for it.
 _Avoid_: Subdivision (the metronome's pattern), quantize
 
 **Catch window**:
-The stretch around a grid point, 35 % of the grid spacing to either side, in which an onset belongs to that grid point.
+The stretch around a grid point, 35 % of the grid spacing to either side, in which an onset belongs to that grid point. On the mixed grid it lies around where the player's own beats lie.
 _Avoid_: Snap range, tolerance
 
 **Offset**:
@@ -58,6 +58,10 @@ _Avoid_: Deviation, error, percentage of a beat
 **Swing**:
 How far into the beat the player puts the eighth between two beats, in percent: 50 is straight, 67 is a triplet. A timing review measures it from the player's own beats and never calls it an error.
 _Avoid_: Shuffle, swing error
+
+**Feel (of a beat)**:
+How the player divides one beat on the mixed grid: straight, swung or in triplets, found from its notes and the beats around it. A beat that fits two of them about equally is unclear, and only the note on the beat counts.
+_Avoid_: Groove, subdivision, mode
 
 **Click on 2 and 4**:
 The click left out on every other beat of a recording, from 1 on, while the count-in keeps all beats. The review shows the beats with and without it apart.

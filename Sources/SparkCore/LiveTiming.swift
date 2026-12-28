@@ -55,9 +55,13 @@ public struct LiveTiming {
         /// The mean offset of the last `averaged` notes, and their standard deviation around it. Nil below `fewest`.
         public var placement: Double?
         public var spread: Double?
-        /// How far into the beat the player puts the eighths between the beats, on swing eighths. Nil until it is
-        /// known; only the beats count so far.
+        /// How far into the beat the player puts the eighths between the beats, on swing eighths and in the swung beats of the
+        /// mixed grid. Nil until it is known.
         public var swing: Double?
+        /// Eighths are swung, but it is not known yet how far. So far they do not count.
+        public var isFindingSwing = false
+        /// On the mixed grid: too fast or too uneven to tell shuffle from sixteenths, so only the beats count.
+        public var areFeelsTooClose = false
         /// Many of the last notes lie between the grid points, so the grid is probably not the one played.
         public var isOffTheGrid = false
         /// Seconds since the last note of any kind, or since bar 1 without one. Negative before bar 1.
@@ -145,6 +149,15 @@ public struct LiveTiming {
                 points = GridPoints(grid: grid, resolution: .quarters)
             }
         }
+        var isFindingSwing = resolution == .swing && reading.swing == nil
+        if resolution == .mixed {
+            let mixture = TimingReview.mixture(of: heard, on: grid)
+            points.use(mixture)
+            reading.swing = mixture.swing
+            isFindingSwing = mixture.isFindingSwing
+            reading.areFeelsTooClose = mixture.isTooClose
+        }
+        reading.isFindingSwing = isFindingSwing
         let onsets = TimingReview.match(heard, to: points)
         let counted = onsets.filter(\.isCounted).compactMap { onset in
             onset.offset.map { Note(time: onset.time, offset: $0) }
@@ -160,7 +173,7 @@ public struct LiveTiming {
             reading.spread = numbers.spread
         }
         // While the swing is unknown, the eighths lie between the points by themselves.
-        if resolution != .swing || reading.swing != nil { reading.isOffTheGrid = Self.isOffTheGrid(heard, onsets) }
+        if !isFindingSwing { reading.isOffTheGrid = Self.isOffTheGrid(heard, onsets) }
         return reading
     }
 
