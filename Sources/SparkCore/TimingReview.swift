@@ -287,7 +287,7 @@ public struct TimingReview: Equatable, Sendable {
         }
         var isOftenUnclear = false
         if resolution == .mixed {
-            let mixture = mixture(of: notes, on: grid)
+            let mixture = mixture(of: notes.filter { points.covers($0.time) }, on: grid)
             guard !mixture.isTooClose else { return .noReview(.feelsTooClose) }
             points.use(mixture)
             swing = mixture.swing
@@ -596,6 +596,12 @@ struct GridPoints: Equatable {
         guard point % pointsPerBeat == 0 else { return false }
         return !backbeatOnly || !MetronomeSettings.hasBackbeat(beatsPerBar: grid.beatsPerBar)
             || point / pointsPerBeat % grid.beatsPerBar % 2 == 1
+    }
+
+    /// Whether a moment lies in the take's bars, each from half a sixteenth before it on.
+    func covers(_ time: Double) -> Bool {
+        let before = grid.secondsPerBeat / 8
+        return time >= grid.offset - before && time < grid.offset + Double(range.upperBound) * spacing - before
     }
 
     /// The grid point nearest to a moment of the file, whether the take has it or not.

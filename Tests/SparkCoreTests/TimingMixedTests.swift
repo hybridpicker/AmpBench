@@ -155,6 +155,22 @@ final class TimingMixedTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(review.swing), 0.66, accuracy: 0.001)
     }
 
+    func testWhatLiesOutsideTheBarsSaysNothingAboutThem() throws {
+        // Three bars of late shuffle before bar 1, as over a long count-in, and as many after the last bar recorded again.
+        var grid = grid()
+        grid.offset = 12 * grid.secondsPerBeat
+        let inBars = times(beats([[0, 0.5]], 16), on: grid)
+        let around = times(beats([[0, 0.64]], 12), on: grid, late: 0.060)
+        let notes = around.map { $0 - 12 * grid.secondsPerBeat } + inBars + around.map { $0 + 16 * grid.secondsPerBeat }
+        let review = try XCTUnwrap(TimingReview.judge(.init(notes: notes.map { NoteDetector.Note(start: $0, time: $0, level: 1) }),
+                                                      duration: 60, grid: grid, stamp: stamp, resolution: .mixed,
+                                                      soundHasDelay: false, lastBar: 4).review)
+        XCTAssertNil(review.swing)
+        XCTAssertEqual(review.counted, inBars.count)
+        XCTAssertEqual(review.placement, 0, accuracy: 0.0001)
+        XCTAssertEqual(review.hints, [])
+    }
+
     func testTheClickOnTwoAndFourKeepsItsParts() throws {
         let grid = grid()
         var backbeat = stamp

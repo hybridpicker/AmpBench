@@ -191,7 +191,8 @@ struct LiveTimingView: View {
     // MARK: Controls
 
     private var controls: some View {
-        HStack(alignment: .top, spacing: 16) {
+        // Just narrow enough for the widest keys, in German before the calibration.
+        HStack(alignment: .top, spacing: 12) {
             module(tr("Tempo")) {
                 HStack(spacing: 6) {
                     DisplayStepper(tr("Tempo"), value: Binding(get: { model.metronome.bpm },
@@ -243,7 +244,7 @@ struct LiveTimingView: View {
                     DeviceSlider(tr("Volume"), value: Binding(get: { Double(model.metronome.volume) },
                                                               set: { value in model.updateMetronome { $0.volume = Float(value) } }),
                                  in: 0...1, step: 0.05, valueText: "\(Int(model.metronome.volume * 100)) %")
-                        .frame(width: 120)
+                        .frame(width: 100)
                 }
                 .frame(height: 24)
             }
