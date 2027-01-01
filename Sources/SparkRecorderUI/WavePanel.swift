@@ -766,7 +766,8 @@ private struct TimingBandView: View {
     private var lastBar: Int { recording.lastBar ?? grid.firstBar }
 
     private var shownBars: ClosedRange<Int> {
-        chosen ?? TimingBand.pair(at: playhead.position, grid: grid, lastBar: lastBar)
+        chosen ?? TimingBand.pair(following: playhead.position, review: review, grid: grid, lastBar: lastBar,
+                                  loopEnd: model.loopRange?.upperBound)
     }
 
     var body: some View {
@@ -775,13 +776,7 @@ private struct TimingBandView: View {
             ZStack(alignment: .topLeading) {
                 TimingBandCanvas(band: band)
                     .equatable()
-                if let x = band.x(at: playhead.position) {
-                    Rectangle()
-                        .fill(Theme.desk.playhead)
-                        .frame(width: 1.5, height: TimingBandCanvas.laneHeight)
-                        .offset(x: x - 0.75, y: TimingBandCanvas.laneTop)
-                        .allowsHitTesting(false)
-                }
+                TimingBandPlayhead(band: band)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(tr("Timing band"))
@@ -816,6 +811,40 @@ private struct TimingBandView: View {
         }
     }
 
+}
+
+/// The playhead in the band. While a take plays it is drawn at every frame of the display, so it glides.
+private struct TimingBandPlayhead: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var playhead: PlayheadState
+    let band: TimingBand
+    @State private var clock = Clock()
+
+    /// Keeps the clock from frame to frame without drawing anything anew itself.
+    private final class Clock {
+        var value = PlayheadClock()
+    }
+
+    var body: some View {
+        TimelineView(.animation(paused: !playhead.isPlaying)) { context in
+            if let x = band.x(at: position(at: context.date)) {
+                Rectangle()
+                    .fill(Theme.desk.playhead)
+                    .frame(width: 1.5, height: TimingBandCanvas.laneHeight)
+                    .offset(x: x - 0.75, y: TimingBandCanvas.laneTop)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func position(at date: Date) -> Double {
+        guard playhead.isPlaying else {
+            clock.value.reset()
+            return playhead.position
+        }
+        return clock.value.position(reported: model.playbackPosition, at: date.timeIntervalSinceReferenceDate,
+                                    rate: model.tempo)
+    }
 }
 
 /// The still part of the band, drawn again only when its bars, its width or the review change.

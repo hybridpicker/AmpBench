@@ -715,7 +715,10 @@ Live timing while playing came after it (see "Live timing" below), then Linux; t
 - **The timing band:** below the waveform in the area Record. The waveform has no zoom and always shows the whole
   take, so the band does not follow a zoom: it shows the two bars around the playhead, each beat magnified to about
   ±60 ms, follows playback and jumps to a click into the waveform or to selected bars (owner, 2026-11-23). The
-  waveform stays as it is. Click lines fixed with their beat numbers, onsets as strokes with their offset, faint
+  waveform stays as it is. The playhead glides through the whole band at every frame of the display, on each click
+  line exactly at its time, and the band turns over as it leaves (owner, 2027-01-01; before, it showed only within
+  ±60 ms of a click line and hopped). Only the strokes are magnified, so it does not meet them when they sound.
+  Click lines fixed with their beat numbers, onsets as strokes with their offset, faint
   for onsets not counted, one color per bar (steady or unsteady) from the design tokens, never red. Per take
   placement, spread and accuracy in the status line. It opens on its own for a take with a review and can be
   folded; without a review it is one line with the reason. All texts through `tr()` with German tables, as

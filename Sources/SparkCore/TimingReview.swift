@@ -616,6 +616,17 @@ struct GridPoints: Equatable {
         return (even - 1...even + 1).min { abs(time - self.time(of: $0)) < abs(time - self.time(of: $1)) } ?? even
     }
 
+    /// Where a moment lies among the grid points: 2.5 is halfway from the third to the fourth. It runs evenly from each
+    /// grid point to the next, and numbers that are no grid point on the mixed grid are passed on the way.
+    func place(at time: Double) -> Double {
+        let first = Int(((time - grid.offset) / grid.secondsPerBeat).rounded(.down)) * pointsPerBeat
+        let points = (first...first + pointsPerBeat).filter { $0 % pointsPerBeat == 0 || has($0) }
+        let after = points.dropFirst().first { self.time(of: $0) > time } ?? first + pointsPerBeat
+        let before = points.last { $0 < after } ?? first
+        let start = self.time(of: before)
+        return Double(before) + (time - start) / (self.time(of: after) - start) * Double(after - before)
+    }
+
     /// The first grid point of a bar.
     func first(ofBar bar: Int) -> Int {
         (bar - grid.firstBar) * pointsPerBar

@@ -208,6 +208,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var calibrationMic: InputDevice?
     private let capture: CaptureEngine
     private let playback = PlaybackEngine()
+    /// What the player reports right now, for what is drawn at every frame; `playhead` is renewed 30 times a second.
+    var playbackPosition: Double { playback.position }
     private let click = ClickEngine()
     private var timer: Timer?
     private var signalMonitor = SignalMonitor()

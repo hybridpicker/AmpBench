@@ -122,14 +122,26 @@ public struct TimingBand: Equatable, Sendable {
         return folded ? .folded : .band(review)
     }
 
-    /// Where a moment of the file lies in the band, such as the playhead: only within a cell, since the band shows
-    /// no time between them.
+    /// Where the playhead stands in the band at a moment of the file. It runs evenly from click line to click line and
+    /// is on each exactly at its time. Only the strokes are magnified: the playhead does not meet them when they sound,
+    /// because with the magnification it would rush past every line and wait in between.
     public func x(at seconds: Double) -> Double? {
-        let point = take.nearest(to: seconds)
-        let index = point - firstPoint
-        let offset = seconds - take.time(of: point)
-        guard index >= 0, index < points.count, abs(offset) <= cellReach else { return nil }
-        return (Double(index) + 0.5 + offset / cellReach / 2) * cellWidth
+        let x = (take.place(at: seconds) - Double(firstPoint) + 0.5) * cellWidth
+        return x >= 0 && x <= width ? x : nil
+    }
+
+    /// The two bars the band shows while the playhead moves: the same pairs, but turned over as the playhead leaves the
+    /// band, half a cell before the next pair's first beat, so it comes in at the left edge without a gap. Before the
+    /// end of a loop the band does not turn over, because the playhead goes back there.
+    public static func pair(following seconds: Double, review: TimingReview, grid: BeatGrid, lastBar: Int,
+                            loopEnd: Double? = nil) -> ClosedRange<Int> {
+        var take = GridPoints(grid: grid, resolution: review.resolution)
+        take.use(review.feels, swing: review.swing)
+        let bar = grid.firstBar + Int(((take.place(at: seconds) + 0.5) / Double(take.pointsPerBar)).rounded(.down))
+        if let loopEnd, seconds < loopEnd, grid.time(ofBar: bar) >= loopEnd - 0.001 {
+            return pair(at: seconds, grid: grid, lastBar: lastBar)
+        }
+        return pair(holding: bar, firstBar: grid.firstBar, lastBar: lastBar)
     }
 
     /// The two bars the band shows with the playhead at `seconds`: bars go in pairs from the take's first bar, so the

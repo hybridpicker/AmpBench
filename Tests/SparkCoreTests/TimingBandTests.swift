@@ -172,13 +172,37 @@ final class TimingBandTests: XCTestCase {
         XCTAssertEqual(TimingBand.pair(showing: 5...5, grid: grid, lastBar: 8), 5...6)
     }
 
-    func testThePlayheadShowsInTheBandOnlyNearAClick() {
+    func testThePlayheadRunsEvenlyThroughTheBand() {
         let band = TimingBand(review: review([]), grid: grid, bars: 1...2, width: 800)
+        let half = grid.secondsPerBeat / 2
 
-        XCTAssertEqual(band.x(at: beat(2, ofBar: 1) + 0.030) ?? -1, 175, accuracy: 0.01)
-        XCTAssertEqual(band.x(at: beat(1, ofBar: 1) - 0.060) ?? -1, 0, accuracy: 0.01, "at the band's left edge")
-        XCTAssertNil(band.x(at: beat(2, ofBar: 1) + 0.200), "between the cells the band shows no time")
+        XCTAssertEqual(band.x(at: beat(2, ofBar: 1)) ?? -1, 150, accuracy: 0.01, "on the click line at its time")
+        XCTAssertEqual(band.x(at: beat(2, ofBar: 1) + half) ?? -1, 200, accuracy: 0.01, "halfway to the next")
+        XCTAssertEqual(band.x(at: beat(1, ofBar: 1) - half + 0.0001) ?? -1, 0, accuracy: 0.1, "at the band's left edge")
+        let steps = stride(from: beat(1, ofBar: 1), to: beat(4, ofBar: 2), by: 0.01).map { band.x(at: $0) ?? -1_000 }
+        for (a, b) in zip(steps, steps.dropFirst()) {
+            XCTAssertEqual(b - a, 100 * 0.01 / grid.secondsPerBeat, accuracy: 0.001)
+        }
         XCTAssertNil(band.x(at: beat(1, ofBar: 3)), "in a bar the band does not show")
+    }
+
+    func testTheBandTurnsOverAsThePlayheadLeavesIt() {
+        let review = review([])
+        func bars(_ seconds: Double, loopEnd: Double? = nil) -> ClosedRange<Int> {
+            TimingBand.pair(following: seconds, review: review, grid: grid, lastBar: 8, loopEnd: loopEnd)
+        }
+        let turn = beat(1, ofBar: 3) - grid.secondsPerBeat / 2
+
+        XCTAssertEqual(bars(0), 1...2)
+        XCTAssertEqual(bars(turn - 0.001), 1...2)
+        XCTAssertEqual(bars(turn + 0.001), 3...4)
+        XCTAssertEqual(bars(1_000), 7...8)
+        XCTAssertEqual(bars(turn + 0.001, loopEnd: beat(1, ofBar: 3)), 1...2, "a loop goes back before bar 3")
+        XCTAssertEqual(bars(turn + 0.001, loopEnd: beat(1, ofBar: 5)), 3...4)
+        // Without a loop the playhead is always somewhere in the band, up to the last pair's edge.
+        for seconds in stride(from: beat(1, ofBar: 1), to: beat(4, ofBar: 8), by: 0.01) {
+            XCTAssertNotNil(TimingBand(review: review, grid: grid, bars: bars(seconds), width: 800).x(at: seconds), "\(seconds)")
+        }
     }
 
     func testATakeWithAReviewOpensTheBandWhichFolds() {
