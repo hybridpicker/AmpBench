@@ -4,9 +4,9 @@
 #   ./build.sh            builds the app
 #   ./build.sh --install  also copies it to /Applications and adds it to the Dock
 #
-# Signs with an Apple Development certificate if there is one, because macOS then keeps the microphone permission
-# across rebuilds; with several, the one of the installed app's team. Without one it falls back to an ad-hoc signature,
-# and macOS may ask again after every build.
+# Signs with an Apple Development certificate if there is one that Apple has not revoked, because macOS then keeps the
+# microphone permission across rebuilds; with several, the one of the installed app's team. Without one it falls back
+# to an ad-hoc signature, and macOS may ask again after every build.
 # Set SPARK_SIGN_IDENTITY to choose a certificate, or to "-" to force ad-hoc.
 set -euo pipefail
 
@@ -32,16 +32,11 @@ bin_path="$(swift build -c release --show-bin-path)"
 
 identity="${SPARK_SIGN_IDENTITY:-}"
 if [[ -z "$identity" ]]; then
-    identities=($(security find-identity -v -p codesigning | awk '/Apple Development/ { print $2 }'))
-    identity="${identities[1]:-}"
     # With certificates of several teams, the one of the installed app's team: macOS ties its permissions to the signer.
     team="$(codesign -dv "/Applications/AmpBench.app" 2>&1 | sed -n 's/^TeamIdentifier=//p' || true)"
-    for candidate in $identities; do
-        subject="$(security find-certificate -a -Z -p \
-            | awk -v hash="$candidate" '/^SHA-1 hash:/ { wanted = ($3 == hash) } wanted && /^-----BEGIN/,/^-----END/' \
-            | openssl x509 -noout -subject -nameopt multiline 2>/dev/null || true)"
-        if [[ -n "$team" && "$subject" == *"organizationalUnitName"*"= $team"* ]]; then identity="$candidate"; break; fi
-    done
+    identity="$(Tools/signing-identities.sh \
+        | awk -v team="$team" 'NR == 1 { first = $1 } team != "" && $2 == team && !match_ { match_ = $1 }
+                               END { print (match_ ? match_ : first) }')"
 fi
 
 app="build/$name.app"

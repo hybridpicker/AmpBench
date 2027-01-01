@@ -78,13 +78,14 @@ fi
 
 # A real iPad needs a signature. The team comes from Local.xcconfig, written once from the signing certificate.
 if [[ ! -f Local.xcconfig ]]; then
-    # The same certificate build.sh signs the Mac app with: the first Apple Development one, or SPARK_SIGN_IDENTITY.
+    # The first Apple Development certificate that Apple has not revoked, or SPARK_SIGN_IDENTITY.
     identity="${SPARK_SIGN_IDENTITY:-}"
     if [[ -z "$identity" || "$identity" == "-" ]]; then
-        identity="$(security find-identity -v -p codesigning | awk -F '"' '/Apple Development/ { print $2; exit }')"
+        team="$(../Tools/signing-identities.sh | awk 'NR == 1 { print $2 }')"
+    else
+        subject="$(security find-certificate -c "$identity" -p 2>/dev/null | openssl x509 -noout -subject -nameopt multiline 2>/dev/null || true)"
+        team="$(print -r -- "$subject" | awk -F '= ' '/organizationalUnitName/ { print $2; exit }')"
     fi
-    subject="$(security find-certificate -c "$identity" -p 2>/dev/null | openssl x509 -noout -subject -nameopt multiline 2>/dev/null || true)"
-    team="$(print -r -- "$subject" | awk -F '= ' '/organizationalUnitName/ { print $2; exit }')"
     [[ -n "$team" ]] || { echo "No Apple Development certificate found. Sign in under Xcode → Settings → Accounts, then copy ios/Local.xcconfig.example to ios/Local.xcconfig and fill it in." >&2; exit 1; }
     umask 077
     print -r -- "DEVELOPMENT_TEAM = $team" > Local.xcconfig
